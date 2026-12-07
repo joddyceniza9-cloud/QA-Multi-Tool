@@ -225,7 +225,8 @@
     return Array.isArray(value) ? value[index] : value;
   }
 
-  function checkSources(id) {
+  function checkSources(id, result) {
+    if (result && result.sameAs) return [['customer', 'notify', 'opusBox'], ['customer', 'consignee', 'opusBox']];
     if (id === 'prepaid') {
       const cnpt = model.booking.notify;
       const japan = cnpt && cnpt.code && String(cnpt.country || '').trim().toUpperCase() === 'JP';
@@ -273,7 +274,7 @@
       if (result.status === 'match') matched++;
       if (result.status === 'mismatch') mismatched++;
       if (result.status !== 'match' && result.status !== 'mismatch') return;
-      checkSources(result.id).forEach(([tab, key, property, index]) => {
+      checkSources(result.id, result).forEach(([tab, key, property, index]) => {
         const value = lookup(tab, key, index || 0);
         if (!value || !value[property] || !value.imageId) return;
         const list = marks.get(value.imageId) || [];
