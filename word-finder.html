@@ -1,0 +1,2208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Word Finder</title>
+    <link href="fonts.css" rel="stylesheet">
+    <!-- Tailwind CSS -->
+    <script src="tailwind.js"></script>
+    <!-- PDF.js v3.11.174 -->
+    <script src="pdf.min.js"></script>
+    <script>
+        if (window.pdfjsLib) {
+            pdfjsLib.GlobalWorkerOptions.workerSrc = 'pdf.worker.min.js';
+        }
+    </script>
+    <!-- pdf-lib v1.17.1 -->
+    <script src="pdf-lib.min.js"></script>
+    <script src="tesseract.min.js"></script>
+    <script src="ocr-assets.js"></script>
+    <script src="offline-ocr.js"></script>
+    <script src="sanctions-data.js"></script>
+    <script src="hardcoded-word-groups.js"></script>
+    <script src="word-finder-search.js"></script>
+    <style>
+        :root {
+            --app-bg: #eef1f5;
+            --btn-bg: #1e3a5f;
+            --btn-text: #ffffff;
+            --text-primary: #1f2937;
+            --font-family: 'Segoe UI', sans-serif;
+            --base-font-size: 14px;
+            --header-font-size: 24px;
+            --header-font-weight: 700;
+            --letter-spacing: 0em;
+            --line-height: 1.5;
+        }
+
+        *, *::before, *::after {
+            box-sizing: border-box;
+        }
+
+        html, body {
+            width: 100vw;
+            height: 100vh;
+            height: 100dvh;
+            max-width: 100vw;
+            max-height: 100dvh;
+            overflow: hidden;
+            margin: 0;
+            padding: 0;
+            background-color: var(--app-bg);
+            color: var(--text-primary);
+            font-family: var(--font-family);
+            font-size: var(--base-font-size);
+            letter-spacing: var(--letter-spacing);
+            line-height: var(--line-height);
+        }
+
+        .dynamic-header-title {
+            --tool-title-size: var(--header-font-size);
+            --tool-title-font: var(--font-family);
+            --tool-title-color: var(--header-title-color, #1e3a5f);
+            font-size: var(--header-font-size);
+            font-weight: var(--header-font-weight);
+            color: var(--text-primary);
+        }
+
+        #openSettingsBtn {
+            width: 40px;
+            height: 40px;
+            border: 2px solid #1e3a5f;
+            border-radius: 50%;
+            background: #fff;
+            color: #1e3a5f;
+        }
+        #openSettingsBtn:hover { background: #f1f5f9; }
+
+        .dynamic-primary-btn {
+            background-color: var(--btn-bg);
+            color: var(--btn-text);
+            transition: filter 0.15s ease, transform 0.1s ease;
+        }
+
+        .dynamic-primary-btn:hover {
+            filter: brightness(1.12);
+        }
+
+        .dynamic-primary-btn:active {
+            transform: translateY(1px);
+        }
+
+        .dynamic-text {
+            color: var(--text-primary);
+        }
+
+        /* Independent Panel Scrollbars */
+        .panel-scroll::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        .panel-scroll::-webkit-scrollbar-track {
+            background: rgba(148, 163, 184, 0.16);
+            border-radius: 4px;
+        }
+        .panel-scroll::-webkit-scrollbar-thumb {
+            background: rgba(100, 116, 139, 0.45);
+            border-radius: 4px;
+        }
+        .panel-scroll::-webkit-scrollbar-thumb:hover {
+            background: rgba(71, 85, 105, 0.72);
+        }
+
+        /* PDF Page Container & Accurate Text Layer */
+        .pdf-page-wrapper {
+            position: relative;
+            margin: 0 auto 20px auto;
+            background-color: #ffffff;
+            border: 1px solid #cbd5e1;
+            box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
+            border-radius: 4px;
+            overflow: hidden;
+            flex-shrink: 0;
+            isolation: isolate;
+        }
+
+        .pdf-page-wrapper canvas.pdf-base-canvas {
+            display: block;
+            position: relative;
+            z-index: 1;
+        }
+
+        /* PDF.js Text Layer & Multi-Color Highlights */
+        .pdf-text-layer {
+            position: absolute;
+            inset: 0;
+            z-index: 2;
+            overflow: clip;
+            line-height: 1.0;
+            text-size-adjust: none;
+            forced-color-adjust: none;
+            transform-origin: 0 0;
+            user-select: text;
+            mix-blend-mode: multiply;
+            pointer-events: auto;
+        }
+
+        .pdf-text-layer.pen-active {
+            pointer-events: none;
+            user-select: none;
+        }
+
+        .pdf-text-layer span,
+        .pdf-text-layer br {
+            color: transparent;
+            position: absolute;
+            white-space: pre;
+            cursor: text;
+            transform-origin: 0% 0%;
+        }
+
+        .pdf-text-layer ::selection {
+            background: rgba(14, 165, 233, 0.3);
+            color: transparent;
+        }
+
+        /* Pen Drawing Layer */
+        .pdf-pen-canvas {
+            position: absolute;
+            inset: 0;
+            z-index: 3;
+            pointer-events: none;
+            touch-action: none;
+        }
+
+        .pdf-pen-canvas.active {
+            pointer-events: auto;
+            cursor: crosshair;
+        }
+
+        /* Screenshot Paste Overlay Layer */
+        .pdf-screenshot-layer {
+            position: absolute;
+            inset: 0;
+            z-index: 4;
+            pointer-events: none;
+        }
+
+        .pdf-screenshot-item {
+            position: absolute;
+            pointer-events: auto;
+            border: 2px solid #0b4f8a;
+            box-shadow: 0 4px 14px rgba(15, 23, 42, 0.22);
+            cursor: move;
+            user-select: none;
+            touch-action: none;
+        }
+
+        .pdf-screenshot-item img {
+            display: block;
+            width: 100%;
+            height: 100%;
+            object-fit: fill;
+            pointer-events: none;
+        }
+
+        .screenshot-hl-mark {
+            position: absolute;
+            pointer-events: none;
+            opacity: 0.45;
+            mix-blend-mode: multiply;
+            border-radius: 2px;
+        }
+
+        .screenshot-hl-mark.active-match {
+            outline: 3px solid #0f172a;
+            outline-offset: 1px;
+            opacity: 0.7;
+        }
+
+        .pdf-screenshot-resize {
+            position: absolute;
+            right: -6px;
+            bottom: -6px;
+            width: 14px;
+            height: 14px;
+            background: #0b4f8a;
+            border: 2px solid #ffffff;
+            border-radius: 50%;
+            cursor: nwse-resize;
+            z-index: 2;
+        }
+
+        .pdf-screenshot-delete {
+            position: absolute;
+            top: -10px;
+            right: -10px;
+            width: 20px;
+            height: 20px;
+            background: #e11d48;
+            color: #ffffff;
+            border: 2px solid #ffffff;
+            border-radius: 9999px;
+            font-size: 11px;
+            font-weight: 700;
+            line-height: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            z-index: 2;
+        }
+
+        /* Zero-layout-shift highlight mark */
+        .pdf-hl-mark {
+            display: inline;
+            color: transparent !important;
+            padding: 0;
+            margin: 0;
+            border: 0;
+            border-radius: 2px;
+            box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.14);
+            transition: box-shadow 0.15s ease, outline 0.15s ease;
+        }
+
+        .pdf-hl-mark.active-match {
+            outline: 2.5px solid #0f172a;
+            outline-offset: 0px;
+            box-shadow: 0 0 10px rgba(15, 23, 42, 0.55);
+            animation: pulseMark 0.9s ease-in-out 2;
+        }
+
+        @keyframes pulseMark {
+            0%, 100% { filter: brightness(1); }
+            50% { filter: brightness(0.82); }
+        }
+    </style>
+    <link rel="stylesheet" href="settings-interactions.css">
+    <script defer src="settings-interactions.js"></script>
+</head>
+<body class="flex flex-col">
+
+    <!-- 1. FROZEN TOP HEADER BAR -->
+    <header class="w-full flex-none bg-white border-b border-slate-300 shadow-xs z-30">
+        <div class="w-full px-4 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-3">
+            <!-- Left Badge -->
+            <div class="hidden sm:flex items-center w-36 flex-none">
+                <span class="inline-flex items-center px-2.5 py-1 rounded text-[11px] font-bold uppercase tracking-wider bg-slate-100 text-slate-700 border border-slate-200">
+                    Document Review
+                </span>
+            </div>
+
+            <!-- Centered Customizable Header Title -->
+            <div class="flex-1 min-w-0 text-center px-2">
+                <h1 id="headerTitleDisplay" class="dynamic-header-title tool-title truncate">
+                    Word Finder
+                </h1>
+            </div>
+
+            <!-- Top-Right Settings Gear Icon Button -->
+            <div class="flex items-center justify-end sm:w-36 flex-none">
+                <button
+                    id="openSettingsBtn"
+                    type="button"
+                    title="Open Settings"
+                    aria-label="Open Settings"
+                    class="w-10 h-10 rounded-lg bg-amber-400 hover:bg-amber-500 active:bg-amber-600 text-slate-900 border border-amber-500 shadow-xs flex items-center justify-center transition transform hover:scale-105 cursor-pointer"
+                >
+                    <svg xmlns="http://www.w3.org/2000/svg" height="28" width="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="12" cy="12" r="3"></circle>
+                        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06-.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                    </svg>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 2. FROZEN ACTION TOOLBAR -->
+    <div class="w-full flex-none px-4 sm:px-6 pt-3 pb-2.5 flex flex-wrap items-center justify-between gap-2.5 z-20">
+        <!-- Left Action Buttons: FIND, CLEAR, SAVE, PEN, SCREENSHOT + Active Color Groups Indicator -->
+        <div class="flex items-center gap-2 flex-wrap min-w-0">
+            <button
+                id="findActionBtn"
+                type="button"
+                class="dynamic-primary-btn font-bold text-xs tracking-wider uppercase px-4 py-2 rounded-md shadow-xs cursor-pointer flex items-center gap-1.5 flex-none"
+            >
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.3">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                </svg>
+                <span>FIND</span>
+            </button>
+
+            <button
+                id="clearActionBtn"
+                type="button"
+                class="dynamic-primary-btn font-bold text-xs tracking-wider uppercase px-4 py-2 rounded-md shadow-xs cursor-pointer flex items-center gap-1.5 flex-none"
+            >
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.3">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                </svg>
+                <span>CLEAR</span>
+            </button>
+
+            <button
+                id="savePdfBtn"
+                type="button"
+                class="dynamic-primary-btn font-bold text-xs tracking-wider uppercase px-4 py-2 rounded-md shadow-xs cursor-pointer flex items-center gap-1.5 flex-none"
+            >
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.3">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4" />
+                </svg>
+                <span>SAVE</span>
+            </button>
+
+            <button
+                id="penToolBtn"
+                type="button"
+                class="bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 font-bold text-xs tracking-wider uppercase px-3.5 py-2 rounded-md shadow-2xs cursor-pointer flex items-center gap-1.5 flex-none transition"
+            >
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                </svg>
+                <span>PEN</span>
+            </button>
+
+            <div id="penControlsGroup" class="hidden items-center gap-1.5 bg-white border border-slate-300 rounded-md px-2 py-1 shadow-2xs">
+                <input id="penColorInput" type="color" value="#dc2626" title="Pen Color" class="w-6 h-6 rounded border border-slate-300 cursor-pointer">
+                <input id="penSizeInput" type="range" min="1" max="12" value="3" title="Pen Thickness" class="w-16 accent-slate-900 cursor-pointer">
+                <button id="penUndoBtn" type="button" title="Undo Pen Stroke" class="px-2 py-0.5 rounded hover:bg-slate-100 text-[11px] font-bold text-slate-700 cursor-pointer">Undo</button>
+                <button id="penClearBtn" type="button" title="Clear Pen Drawings" class="px-2 py-0.5 rounded hover:bg-rose-50 text-[11px] font-bold text-rose-600 cursor-pointer">Clear Ink</button>
+            </div>
+
+            <button
+                id="pasteScreenshotBtn"
+                type="button"
+                title="Paste or upload an image; its text is scanned for saved keywords"
+                class="bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 font-bold text-xs tracking-wider uppercase px-3.5 py-2 rounded-md shadow-2xs cursor-pointer flex items-center gap-1.5 flex-none transition"
+            >
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                </svg>
+                <span>PASTE IMG</span>
+            </button>
+            <input type="file" id="screenshotFileInput" accept="image/*" class="hidden">
+
+            <!-- Active Color Groups Summary Pill -->
+            <button
+                id="activeGroupsPillBtn"
+                type="button"
+                title="Configure Highlight Color Groups in Settings"
+                class="hidden xl:inline-flex items-center gap-2 bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 text-xs font-semibold px-3 py-1.5 rounded-md shadow-2xs transition cursor-pointer truncate"
+            >
+                <span id="activeGroupsSwatches" class="inline-flex items-center -space-x-1"></span>
+                <span id="activeGroupsSummaryText">1 Color Group (0 Keywords)</span>
+            </button>
+        </div>
+
+        <!-- Right Controls: Active PDF Badge, Match Navigator, Zoom (-, Fit, +), Total Counter -->
+        <div class="flex items-center gap-2 flex-wrap">
+            <!-- Active PDF File Pill -->
+            <div id="activeFileBadge" class="hidden lg:inline-flex items-center gap-1.5 bg-white border border-slate-300 text-slate-700 text-xs font-semibold px-2.5 py-1.5 rounded-md max-w-[210px]">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5 text-slate-500 flex-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                </svg>
+                <span id="toolbarFileName" class="truncate">document.pdf</span>
+            </div>
+
+            <!-- Prev / Next Match Navigator -->
+            <div id="matchNavGroup" class="hidden items-center bg-white border border-slate-300 rounded-md px-1.5 py-1 shadow-2xs gap-1">
+                <span id="matchPositionText" class="text-xs font-bold text-slate-700 px-1.5">0 / 0</span>
+                <button id="prevMatchBtn" type="button" title="Previous Highlight" class="p-1 rounded hover:bg-slate-100 text-slate-700 cursor-pointer">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7" />
+                    </svg>
+                </button>
+                <button id="nextMatchBtn" type="button" title="Next Highlight" class="p-1 rounded hover:bg-slate-100 text-slate-700 cursor-pointer">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Zoom Controls (-, Fit, +) -->
+            <div id="zoomControlsGroup" class="hidden items-center bg-white border border-slate-300 rounded-md px-1 py-1 shadow-2xs gap-0.5">
+                <button id="zoomOutBtn" type="button" title="Zoom Out" class="px-2 py-0.5 rounded hover:bg-slate-100 text-slate-800 text-xs font-bold cursor-pointer">
+                    -
+                </button>
+                <span id="zoomPercentLabel" class="text-xs font-semibold text-slate-700 px-1.5 min-w-[44px] text-center">100%</span>
+                <button id="zoomFitBtn" type="button" title="Fit Page Width" class="px-2 py-0.5 rounded hover:bg-slate-100 text-slate-700 text-[11px] font-bold uppercase border-x border-slate-200 cursor-pointer">
+                    Fit
+                </button>
+                <button id="zoomInBtn" type="button" title="Zoom In" class="px-2 py-0.5 rounded hover:bg-slate-100 text-slate-800 text-xs font-bold cursor-pointer">
+                    +
+                </button>
+            </div>
+
+            <!-- Upload New PDF Button (Shown when PDF is loaded) -->
+            <label id="uploadNewPdfLabel" for="pdfFileInput" class="hidden items-center gap-1.5 bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 text-xs font-semibold px-2.5 py-1.5 rounded-md shadow-2xs cursor-pointer transition">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5 text-slate-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                </svg>
+                <span>Replace PDF</span>
+            </label>
+
+            <!-- Total Matches Counter Badge -->
+            <div class="inline-flex items-center gap-1.5 bg-slate-900 text-white text-xs font-bold px-3 py-1.5 rounded-md shadow-2xs">
+                <span>Total:</span>
+                <span id="toolbarTotalMatches" class="text-amber-300">0</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Hidden File Input -->
+    <input type="file" id="pdfFileInput" accept="application/pdf" class="hidden">
+
+    <!-- 3. MAIN SPLIT WORKSPACE -->
+    <main class="w-full flex-1 min-h-0 pb-4 flex flex-col md:flex-row items-stretch gap-3 sm:gap-4 overflow-hidden">
+
+        <!-- LEFT PANE (~67% width): Independent Scrollable PDF Document Viewer -->
+        <section class="flex-1 md:flex-none md:w-[67%] min-w-0 min-h-0 bg-white border border-slate-400 rounded-md shadow-xs flex flex-col overflow-hidden">
+            <!-- Sub-Header Bar -->
+            <div class="flex-none bg-slate-50 border-b border-slate-200 px-3.5 py-2 flex items-center justify-between text-xs">
+                <div class="flex items-center gap-2 min-w-0">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-slate-500 flex-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                    </svg>
+                    <span id="leftPaneFileStatus" class="font-semibold text-slate-700 truncate">No PDF Document Loaded</span>
+                </div>
+                <span id="leftPanePageCount" class="text-slate-500 font-medium flex-none ml-2">Ready for upload</span>
+            </div>
+
+            <!-- Drag-and-Drop / Click-to-Upload Dropzone -->
+            <div
+                id="pdfDropzone"
+                class="flex-1 min-h-0 flex flex-col items-center justify-center p-6 text-center cursor-pointer hover:bg-slate-50/90 transition m-4 border-2 border-dashed border-slate-300 hover:border-slate-500 rounded-md"
+            >
+                <div class="w-12 h-12 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center mb-3 text-slate-700">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+                    </svg>
+                </div>
+                <p class="text-base font-bold dynamic-text mb-1">
+                    Drag or Upload file
+                </p>
+                <p class="text-xs text-slate-500 max-w-sm mb-4">
+                    Drop a PDF file here or click to select from your device. Saved keywords are highlighted in the PDF and in images pasted onto its pages.
+                </p>
+                <button
+                    id="browsePdfBtn"
+                    type="button"
+                    class="dynamic-primary-btn text-xs font-bold uppercase tracking-wider px-5 py-2 rounded-md shadow-2xs cursor-pointer"
+                >
+                    Browse PDF File
+                </button>
+            </div>
+
+            <!-- Loading State -->
+            <div id="pdfLoadingState" class="hidden flex-1 min-h-0 flex-col items-center justify-center p-6 text-center">
+                <div class="w-9 h-9 border-4 border-slate-200 border-t-slate-800 rounded-full animate-spin mb-3"></div>
+                <p class="text-sm font-bold text-slate-800">Rendering PDF & Scanning Multi-Color Keywords...</p>
+                <p class="text-xs text-slate-500 mt-1">Please wait while pages are processed</p>
+            </div>
+
+            <!-- Independent Scrollable PDF Viewer Container -->
+            <div id="pdfViewerScroll" class="hidden flex-1 min-h-0 overflow-auto panel-scroll bg-slate-200/75 p-4">
+                <!-- Rendered PDF Pages -->
+            </div>
+        </section>
+
+        <!-- VERTICAL DIVIDER -->
+        <div class="hidden md:block w-[2px] bg-slate-800 flex-none rounded-full"></div>
+
+        <!-- RIGHT PANE (~33% width): Independent Scrollable Grouped Results Panel -->
+        <aside class="flex-1 md:flex-none md:w-[33%] min-w-0 min-h-0 bg-white border border-slate-400 rounded-md shadow-xs flex flex-col overflow-hidden">
+            <!-- Sub-Header Bar -->
+            <div class="flex-none bg-slate-50 border-b border-slate-200 px-3.5 py-2 flex items-center justify-between">
+                <h2 class="text-xs font-bold uppercase tracking-wider text-slate-800">
+                    Highlighted Results
+                </h2>
+                <span id="rightPaneMatchBadge" class="text-xs font-bold px-2 py-0.5 rounded bg-amber-300 text-slate-900 border border-amber-400/80">
+                    0 Matches
+                </span>
+            </div>
+
+            <!-- Summary Metrics Bar -->
+            <div class="flex-none grid grid-cols-3 border-b border-slate-200 bg-white divide-x divide-slate-200 text-center py-2">
+                <div class="px-1.5">
+                    <p class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Total Found</p>
+                    <p id="statTotalMatches" class="text-sm font-bold dynamic-text">0</p>
+                </div>
+                <div class="px-1.5">
+                    <p class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Color Groups</p>
+                    <p id="statColorGroups" class="text-sm font-bold dynamic-text">1</p>
+                </div>
+                <div class="px-1.5">
+                    <p class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Pages</p>
+                    <p id="statPagesCount" class="text-sm font-bold dynamic-text">0</p>
+                </div>
+            </div>
+
+            <!-- Independent Scrollable Separate Color-Grouped Results Container -->
+            <div id="resultsScrollContainer" class="flex-1 min-h-0 overflow-y-auto panel-scroll p-3.5 flex flex-col gap-3">
+                <div id="resultsPlaceholder" class="flex-1 flex flex-col items-center justify-center text-center p-5 text-slate-500">
+                    <p class="text-sm font-bold dynamic-text mb-1">
+                        Result of the words highlighted by color
+                    </p>
+                    <p class="text-xs text-slate-500 max-w-xs">
+                        Configure one or more keyword color groups in Settings, upload a PDF, and view separate color-coded match sections here.
+                    </p>
+                </div>
+            </div>
+        </aside>
+    </main>
+
+    <!-- Toast Notification Banner -->
+    <div id="toastBanner" class="fixed bottom-4 right-4 z-50 transform translate-y-16 opacity-0 transition-all duration-200 pointer-events-none">
+        <div class="bg-slate-900 text-white px-4 py-2.5 rounded-lg shadow-lg border border-slate-700 flex items-center gap-2.5 text-xs font-semibold">
+            <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+            <span id="toastMessage">Settings saved.</span>
+        </div>
+    </div>
+
+    <!-- POP-UP SETTINGS MODAL -->
+    <div
+        id="settingsModal"
+        class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-xs p-3 sm:p-5"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="settingsModalHeading"
+    >
+        <div data-drag-window class="bg-white text-slate-900 w-full max-w-3xl max-h-[90dvh] rounded-xl shadow-2xl border border-slate-300 flex flex-col overflow-hidden">
+            <!-- Modal Header -->
+            <div data-drag-handle class="flex-none px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-lg bg-amber-400 text-slate-900 flex items-center justify-center flex-none">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                        </svg>
+                    </div>
+                    <div>
+                        <h2 id="settingsModalHeading" class="text-sm sm:text-base font-bold">Application Settings & Multi-Color Highlight Groups</h2>
+                        <p class="text-[11px] text-slate-300">Configure keyword color groups, header branding, colors, and typography</p>
+                    </div>
+                </div>
+                <button id="closeSettingsXBtn" type="button" title="Close" class="text-slate-400 hover:text-white p-1.5 rounded-lg cursor-pointer">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Modal Navigation Tabs -->
+            <div class="flex-none flex border-b border-slate-200 bg-slate-50 px-5 gap-2 overflow-x-auto">
+                <button type="button" data-tab="groups" class="modal-tab-btn py-2.5 px-3 text-xs font-bold uppercase tracking-wider border-b-2 border-slate-900 text-slate-900 whitespace-nowrap cursor-pointer">
+1. Keyword Highlight Groups
+                </button>
+                <button type="button" data-tab="branding" class="modal-tab-btn py-2.5 px-3 text-xs font-bold uppercase tracking-wider border-b-2 border-transparent text-slate-500 hover:text-slate-800 whitespace-nowrap cursor-pointer">
+2. Header & Theme Colors
+                </button>
+                <button type="button" data-tab="typography" class="modal-tab-btn py-2.5 px-3 text-xs font-bold uppercase tracking-wider border-b-2 border-transparent text-slate-500 hover:text-slate-800 whitespace-nowrap cursor-pointer">
+3. Font & Typography
+                </button>
+            </div>
+
+            <!-- Modal Body (Scrollable) -->
+            <div class="flex-1 min-h-0 overflow-y-auto panel-scroll p-5 space-y-5">
+
+                <!-- TAB 1: UNLIMITED MULTI-COLOR KEYWORD HIGHLIGHT GROUPS -->
+                <div id="tab-groups" class="modal-tab-panel space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-lg p-3.5">
+                        <div>
+                            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800">Keyword Highlight Groups (Unlimited)</h3>
+                            <p class="text-xs text-slate-500 mt-0.5">
+                                Add separate keyword boxes for each highlight color. Matching is strictly <strong>case-insensitive</strong> (matches UPPERCASE, lowercase, and Title Case).
+                            </p>
+                        </div>
+                        <button
+                            id="addColorGroupBtn"
+                            type="button"
+                            class="bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold uppercase tracking-wider px-3.5 py-2 rounded-md shadow-2xs cursor-pointer flex items-center gap-1.5 flex-none"
+                        >
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+                            </svg>
+                            <span>+ Add Color Group</span>
+                        </button>
+                    </div>
+
+                    <!-- Dynamic List of Highlight Color Groups -->
+                    <div id="colorGroupsContainer" class="space-y-3.5"></div>
+                    <button id="hardcodedGroupsButton" type="button" class="bg-slate-900 text-white text-xs font-bold px-3.5 py-2 rounded-md cursor-pointer">Hardcoded Group</button>
+
+                    <!-- Whole Word Search Option -->
+                    <div class="bg-slate-50 border border-slate-200 rounded-lg p-3.5 flex items-center justify-between gap-3">
+                        <div>
+                            <label for="modalWholeWordCheckbox" class="text-xs font-bold text-slate-800 cursor-pointer">Match Whole Words Only</label>
+                            <p class="text-xs text-slate-500">When enabled, prevents partial matches inside longer words (e.g., "act" will not highlight "action").</p>
+                        </div>
+                        <input type="checkbox" id="modalWholeWordCheckbox" class="w-4 h-4 accent-slate-900 rounded cursor-pointer flex-none">
+                    </div>
+                </div>
+
+                <!-- TAB 2: HEADER TITLE & THEME COLORS -->
+                <div id="tab-branding" class="modal-tab-panel hidden space-y-4">
+                    <div>
+                        <label for="modalHeaderTitleInput" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
+                            Header File / Application Title
+                        </label>
+                        <input
+                            type="text"
+                            id="modalHeaderTitleInput"
+                            placeholder="Word Finder"
+                            class="w-full rounded-lg border border-slate-300 bg-slate-50 focus:bg-white focus:border-slate-800 px-3.5 py-2 text-sm font-medium text-slate-900 outline-none"
+                        >
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                        <!-- Workspace Background Color -->
+                        <div class="bg-slate-50 p-3 rounded-lg border border-slate-200">
+                            <label for="modalBgColorPicker" class="block text-xs font-bold text-slate-700 mb-1.5">Workspace Background Color</label>
+                            <div class="flex items-center gap-2">
+                                <input type="color" id="modalBgColorPicker" value="#f1f5f9" class="w-9 h-8 rounded border border-slate-300 cursor-pointer">
+                                <input type="text" id="modalBgColorHex" value="#F1F5F9" maxlength="7" class="flex-1 rounded border border-slate-300 bg-white px-2.5 py-1 text-xs font-mono uppercase">
+                            </div>
+                        </div>
+
+                        <!-- Button Background Color -->
+                        <div class="bg-slate-50 p-3 rounded-lg border border-slate-200">
+                            <label for="modalBtnColorPicker" class="block text-xs font-bold text-slate-700 mb-1.5">Primary Button Color</label>
+                            <div class="flex items-center gap-2">
+                                <input type="color" id="modalBtnColorPicker" value="#0b4f8a" class="w-9 h-8 rounded border border-slate-300 cursor-pointer">
+                                <input type="text" id="modalBtnColorHex" value="#0B4F8A" maxlength="7" class="flex-1 rounded border border-slate-300 bg-white px-2.5 py-1 text-xs font-mono uppercase">
+                            </div>
+                        </div>
+
+                        <!-- Button Text Color -->
+                        <div class="bg-slate-50 p-3 rounded-lg border border-slate-200">
+                            <label for="modalBtnTextColorPicker" class="block text-xs font-bold text-slate-700 mb-1.5">Button Text Color</label>
+                            <div class="flex items-center gap-2">
+                                <input type="color" id="modalBtnTextColorPicker" value="#ffffff" class="w-9 h-8 rounded border border-slate-300 cursor-pointer">
+                                <input type="text" id="modalBtnTextColorHex" value="#FFFFFF" maxlength="7" class="flex-1 rounded border border-slate-300 bg-white px-2.5 py-1 text-xs font-mono uppercase">
+                            </div>
+                        </div>
+
+                        <!-- Main Text Color -->
+                        <div class="bg-slate-50 p-3 rounded-lg border border-slate-200">
+                            <label for="modalMainTextColorPicker" class="block text-xs font-bold text-slate-700 mb-1.5">Main Text Color</label>
+                            <div class="flex items-center gap-2">
+                                <input type="color" id="modalMainTextColorPicker" value="#0f172a" class="w-9 h-8 rounded border border-slate-300 cursor-pointer">
+                                <input type="text" id="modalMainTextColorHex" value="#0F172A" maxlength="7" class="flex-1 rounded border border-slate-300 bg-white px-2.5 py-1 text-xs font-mono uppercase">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB 3: FONT & TYPOGRAPHY -->
+                <div id="tab-typography" class="modal-tab-panel hidden space-y-4">
+                    <div>
+                        <label for="modalFontFamilySelect" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
+                            Font Family
+                        </label>
+                        <select id="modalFontFamilySelect" class="w-full rounded-lg border border-slate-300 bg-slate-50 focus:bg-white focus:border-slate-800 px-3 py-2 text-sm text-slate-900 outline-none">
+                            <option value="'Segoe UI', sans-serif">Segoe UI</option>
+                            <option value="'Inter', sans-serif">Inter</option>
+                            <option value="'DM Sans', sans-serif">DM Sans</option>
+                            <option value="'IBM Plex Sans', sans-serif">IBM Plex Sans</option>
+                            <option value="'Plus Jakarta Sans', sans-serif">Plus Jakarta Sans</option>
+                            <option value="'Poppins', sans-serif">Poppins</option>
+                            <option value="'Montserrat', sans-serif">Montserrat</option>
+                            <option value="'Roboto', sans-serif">Roboto</option>
+                            <option value="'Open Sans', sans-serif">Open Sans</option>
+                            <option value="'Lato', sans-serif">Lato</option>
+                            <option value="'Source Sans 3', sans-serif">Source Sans 3</option>
+                            <option value="'Work Sans', sans-serif">Work Sans</option>
+                            <option value="'Merriweather', serif">Merriweather</option>
+                            <option value="'Lora', serif">Lora</option>
+                            <option value="'Playfair Display', serif">Playfair Display</option>
+                            <option value="'PT Serif', serif">PT Serif</option>
+                            <option value="'JetBrains Mono', monospace">JetBrains Mono</option>
+                            <option value="'Fira Code', monospace">Fira Code</option>
+                            <option value="'Roboto Mono', monospace">Roboto Mono</option>
+                        </select>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                        <div class="bg-slate-50 p-3 rounded-lg border border-slate-200">
+                            <label for="modalBaseFontSize" class="block text-xs font-bold text-slate-700 mb-1">Base Font Size (<span id="baseFontSizeVal">14px</span>)</label>
+                            <input type="range" id="modalBaseFontSize" min="12" max="18" value="14" class="w-full accent-slate-900">
+                        </div>
+                        <div class="bg-slate-50 p-3 rounded-lg border border-slate-200">
+                            <label for="modalHeaderFontSize" class="block text-xs font-bold text-slate-700 mb-1">Header Font Size (<span id="headerFontSizeVal">24px</span>)</label>
+                            <input type="range" id="modalHeaderFontSize" min="16" max="32" value="24" class="w-full accent-slate-900">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Modal Footer -->
+            <div class="flex-none px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-2">
+                <button id="resetSettingsBtn" type="button" class="text-xs font-bold text-rose-600 hover:text-rose-700 px-3 py-2 rounded-md hover:bg-rose-50 cursor-pointer">
+                    Reset Defaults
+                </button>
+                <div class="flex items-center gap-2">
+                    <button id="cancelSettingsBtn" type="button" class="px-4 py-2 rounded-md border border-slate-300 bg-white hover:bg-slate-100 text-xs font-bold text-slate-700 cursor-pointer">
+                        Cancel
+                    </button>
+                    <button id="saveSettingsBtn" type="button" class="dynamic-primary-btn px-5 py-2 rounded-md text-xs font-bold uppercase tracking-wider shadow-xs cursor-pointer">
+                        Save & Apply
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        (() => {
+            const STORAGE_KEY = 'pdf_multi_highlight_settings_v2';
+            const PRESET_COLORS = ['#fde047', '#86efac', '#93c5fd', '#f9a8d4', '#fdba74', '#c4b5fd', '#67e8f9'];
+
+            const defaultSettings = {
+                headerTitle: 'Word Finder',
+                appBg: '#eef1f5',
+                btnBg: '#1e3a5f',
+                btnText: '#ffffff',
+                textPrimary: '#1f2937',
+                fontFamily: "'Segoe UI', sans-serif",
+                baseFontSize: 14,
+                headerFontSize: 24,
+                wholeWord: false,
+                colorGroups: [
+                    { id: 'grp_1', name: 'Group 1 (Yellow)', color: '#fde047', keywords: '' }
+                ]
+            };
+
+            let loadError = false;
+            let settings = loadSettings();
+            let draftGroups = [];
+            let pdfDoc = null;
+            let originalPdfBytes = null;
+            let pdfFileName = '';
+            let currentScale = 1.15;
+            let allMatches = [];
+            let activeMatchIndex = -1;
+            let toastTimer = null;
+            let highlightsEnabled = true;
+            let ocrWorker = null;
+            let ocrQueue = Promise.resolve();
+
+            let penActive = false;
+            let penColor = '#dc2626';
+            let penSize = 3;
+            let isDrawingPen = false;
+            let activePenCanvas = null;
+            let activePenPageNum = null;
+            const pagePenStrokes = new Map();
+            const pageScreenshots = new Map();
+            let lastFocusedPageNum = 1;
+
+            const el = {
+                headerTitleDisplay: document.getElementById('headerTitleDisplay'),
+                openSettingsBtn: document.getElementById('openSettingsBtn'),
+                activeGroupsPillBtn: document.getElementById('activeGroupsPillBtn'),
+                activeGroupsSwatches: document.getElementById('activeGroupsSwatches'),
+                activeGroupsSummaryText: document.getElementById('activeGroupsSummaryText'),
+                findActionBtn: document.getElementById('findActionBtn'),
+                clearActionBtn: document.getElementById('clearActionBtn'),
+                savePdfBtn: document.getElementById('savePdfBtn'),
+                penToolBtn: document.getElementById('penToolBtn'),
+                penControlsGroup: document.getElementById('penControlsGroup'),
+                penColorInput: document.getElementById('penColorInput'),
+                penSizeInput: document.getElementById('penSizeInput'),
+                penUndoBtn: document.getElementById('penUndoBtn'),
+                penClearBtn: document.getElementById('penClearBtn'),
+                pasteScreenshotBtn: document.getElementById('pasteScreenshotBtn'),
+                screenshotFileInput: document.getElementById('screenshotFileInput'),
+                activeFileBadge: document.getElementById('activeFileBadge'),
+                toolbarFileName: document.getElementById('toolbarFileName'),
+                matchNavGroup: document.getElementById('matchNavGroup'),
+                matchPositionText: document.getElementById('matchPositionText'),
+                prevMatchBtn: document.getElementById('prevMatchBtn'),
+                nextMatchBtn: document.getElementById('nextMatchBtn'),
+                zoomControlsGroup: document.getElementById('zoomControlsGroup'),
+                zoomOutBtn: document.getElementById('zoomOutBtn'),
+                zoomFitBtn: document.getElementById('zoomFitBtn'),
+                zoomInBtn: document.getElementById('zoomInBtn'),
+                zoomPercentLabel: document.getElementById('zoomPercentLabel'),
+                uploadNewPdfLabel: document.getElementById('uploadNewPdfLabel'),
+                toolbarTotalMatches: document.getElementById('toolbarTotalMatches'),
+                pdfFileInput: document.getElementById('pdfFileInput'),
+                pdfDropzone: document.getElementById('pdfDropzone'),
+                browsePdfBtn: document.getElementById('browsePdfBtn'),
+                pdfLoadingState: document.getElementById('pdfLoadingState'),
+                pdfViewerScroll: document.getElementById('pdfViewerScroll'),
+                leftPaneFileStatus: document.getElementById('leftPaneFileStatus'),
+                leftPanePageCount: document.getElementById('leftPanePageCount'),
+                rightPaneMatchBadge: document.getElementById('rightPaneMatchBadge'),
+                statTotalMatches: document.getElementById('statTotalMatches'),
+                statColorGroups: document.getElementById('statColorGroups'),
+                statPagesCount: document.getElementById('statPagesCount'),
+                resultsScrollContainer: document.getElementById('resultsScrollContainer'),
+                toastBanner: document.getElementById('toastBanner'),
+                toastMessage: document.getElementById('toastMessage'),
+                settingsModal: document.getElementById('settingsModal'),
+                closeSettingsXBtn: document.getElementById('closeSettingsXBtn'),
+                cancelSettingsBtn: document.getElementById('cancelSettingsBtn'),
+                saveSettingsBtn: document.getElementById('saveSettingsBtn'),
+                resetSettingsBtn: document.getElementById('resetSettingsBtn'),
+                addColorGroupBtn: document.getElementById('addColorGroupBtn'),
+                colorGroupsContainer: document.getElementById('colorGroupsContainer'),
+                modalWholeWordCheckbox: document.getElementById('modalWholeWordCheckbox'),
+                modalHeaderTitleInput: document.getElementById('modalHeaderTitleInput'),
+                modalBgColorPicker: document.getElementById('modalBgColorPicker'),
+                modalBgColorHex: document.getElementById('modalBgColorHex'),
+                modalBtnColorPicker: document.getElementById('modalBtnColorPicker'),
+                modalBtnColorHex: document.getElementById('modalBtnColorHex'),
+                modalBtnTextColorPicker: document.getElementById('modalBtnTextColorPicker'),
+                modalBtnTextColorHex: document.getElementById('modalBtnTextColorHex'),
+                modalMainTextColorPicker: document.getElementById('modalMainTextColorPicker'),
+                modalMainTextColorHex: document.getElementById('modalMainTextColorHex'),
+                modalFontFamilySelect: document.getElementById('modalFontFamilySelect'),
+                modalBaseFontSize: document.getElementById('modalBaseFontSize'),
+                baseFontSizeVal: document.getElementById('baseFontSizeVal'),
+                modalHeaderFontSize: document.getElementById('modalHeaderFontSize'),
+                headerFontSizeVal: document.getElementById('headerFontSizeVal')
+            };
+
+            function loadSettings() {
+                try {
+                    const raw = localStorage.getItem(STORAGE_KEY);
+                    if (!raw) return structuredClone(defaultSettings);
+                    const parsed = JSON.parse(raw);
+                    return {
+                        ...structuredClone(defaultSettings),
+                        ...parsed,
+                        colorGroups: Array.isArray(parsed.colorGroups) && parsed.colorGroups.length
+                            ? parsed.colorGroups : structuredClone(defaultSettings.colorGroups)
+                    };
+                } catch (error) {
+                    console.error('Could not load Import Word Finder settings:', error);
+                    loadError = true;
+                    return structuredClone(defaultSettings);
+                }
+            }
+
+            function saveSettingsToStorage(next) {
+                try {
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+                    return true;
+                } catch (error) {
+                    console.error('Could not save Import Word Finder settings:', error);
+                    showToast('Could not save settings. Check browser storage.');
+                    return false;
+                }
+            }
+
+            function showToast(msg) {
+                el.toastMessage.textContent = msg;
+                el.toastBanner.classList.remove('translate-y-16', 'opacity-0');
+                clearTimeout(toastTimer);
+                toastTimer = setTimeout(() => {
+                    el.toastBanner.classList.add('translate-y-16', 'opacity-0');
+                }, 2400);
+            }
+
+            function parseKeywords(str) {
+                return (str || '')
+                    .split(/[\n,]+/)
+                    .map(s => s.trim())
+                    .filter(Boolean);
+            }
+
+            function applyThemeAndSummary() {
+                const root = document.documentElement;
+                root.style.setProperty('--app-bg', settings.appBg);
+                root.style.setProperty('--btn-bg', settings.btnBg);
+                root.style.setProperty('--btn-text', settings.btnText);
+                root.style.setProperty('--text-primary', settings.textPrimary);
+                root.style.setProperty('--font-family', settings.fontFamily);
+                root.style.setProperty('--header-title-color', settings.textPrimary === defaultSettings.textPrimary ? '#1e3a5f' : settings.textPrimary);
+                root.style.setProperty('--base-font-size', `${settings.baseFontSize}px`);
+                root.style.setProperty('--header-font-size', `${settings.headerFontSize}px`);
+
+                const title = settings.headerTitle.trim() || 'Word Finder';
+                el.headerTitleDisplay.textContent = title;
+                document.title = title;
+
+                el.activeGroupsSwatches.innerHTML = '';
+                let totalKeywords = 0;
+                settings.colorGroups.forEach(g => {
+                    totalKeywords += parseKeywords(g.keywords).length;
+                    const dot = document.createElement('span');
+                    dot.className = 'w-3 h-3 rounded-full border border-slate-700/40 inline-block';
+                    dot.style.backgroundColor = g.color;
+                    el.activeGroupsSwatches.appendChild(dot);
+                });
+                let hardcoded;
+                try {
+                    hardcoded = window.hardcodedWordGroups.enabledGroups();
+                } catch (error) {
+                    console.error('Could not load hardcoded group settings:', error);
+                    el.activeGroupsSummaryText.textContent = 'Hardcoded group settings unavailable';
+                    el.statColorGroups.textContent = '—';
+                    showToast('Could not load hardcoded group settings. Check browser storage.');
+                    return;
+                }
+                hardcoded.forEach(group => {
+                    const dot = document.createElement('span');
+                    dot.className = 'w-3 h-3 rounded-full border border-slate-700/40 inline-block';
+                    dot.style.backgroundColor = group.color;
+                    dot.title = group.name;
+                    el.activeGroupsSwatches.appendChild(dot);
+                });
+                const gCount = settings.colorGroups.length + hardcoded.length;
+                el.activeGroupsSummaryText.textContent = `${gCount} Color Group${gCount === 1 ? '' : 's'} (${totalKeywords} custom keyword${totalKeywords === 1 ? '' : 's'}${hardcoded.length ? `, ${hardcoded.length} hardcoded` : ''})`;
+                el.statColorGroups.textContent = gCount;
+            }
+
+            function openSettingsModal() {
+                draftGroups = structuredClone(settings.colorGroups);
+                el.modalWholeWordCheckbox.checked = settings.wholeWord;
+                el.modalHeaderTitleInput.value = settings.headerTitle;
+
+                syncColorPair(el.modalBgColorPicker, el.modalBgColorHex, settings.appBg);
+                syncColorPair(el.modalBtnColorPicker, el.modalBtnColorHex, settings.btnBg);
+                syncColorPair(el.modalBtnTextColorPicker, el.modalBtnTextColorHex, settings.btnText);
+                syncColorPair(el.modalMainTextColorPicker, el.modalMainTextColorHex, settings.textPrimary);
+
+                el.modalFontFamilySelect.value = settings.fontFamily;
+                el.modalBaseFontSize.value = settings.baseFontSize;
+                el.baseFontSizeVal.textContent = `${settings.baseFontSize}px`;
+                el.modalHeaderFontSize.value = settings.headerFontSize;
+                el.headerFontSizeVal.textContent = `${settings.headerFontSize}px`;
+
+                renderDraftGroups();
+                el.settingsModal.classList.remove('hidden');
+                el.settingsModal.classList.add('flex');
+            }
+
+            function closeSettingsModal() {
+                el.settingsModal.classList.add('hidden');
+                el.settingsModal.classList.remove('flex');
+            }
+
+            function syncColorPair(picker, hexInput, val) {
+                picker.value = val;
+                hexInput.value = val.toUpperCase();
+            }
+
+            function bindColorPair(picker, hexInput) {
+                picker.addEventListener('input', () => {
+                    hexInput.value = picker.value.toUpperCase();
+                });
+                hexInput.addEventListener('input', () => {
+                    const v = hexInput.value.trim();
+                    if (/^#[0-9A-Fa-f]{6}$/.test(v)) picker.value = v;
+                });
+            }
+
+            function renderDraftGroups() {
+                el.colorGroupsContainer.innerHTML = '';
+                draftGroups.forEach((group, idx) => {
+                    const card = document.createElement('div');
+                    card.className = 'bg-white border border-slate-200 rounded-lg p-3.5 shadow-2xs space-y-2.5';
+                    card.innerHTML = `
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex items-center gap-2 flex-1 min-w-[200px]">
+                                <input type="color" value="${group.color}" data-idx="${idx}" class="grp-color w-8 h-8 rounded border border-slate-300 cursor-pointer flex-none">
+                                <input type="text" value="${escapeHtml(group.name)}" data-idx="${idx}" placeholder="Group Name" class="grp-name flex-1 rounded border border-slate-300 bg-slate-50 focus:bg-white px-2.5 py-1.5 text-xs font-bold text-slate-800 outline-none">
+                            </div>
+                            ${draftGroups.length > 1 ? `<button type="button" data-idx="${idx}" class="grp-remove text-xs font-bold text-rose-600 hover:text-rose-700 px-2 py-1 rounded hover:bg-rose-50 cursor-pointer">Remove</button>` : ''}
+                        </div>
+                        <textarea rows="2" data-idx="${idx}" placeholder="Enter keywords separated by commas or new lines (e.g., invoice, total, approved)" class="grp-keywords w-full rounded border border-slate-300 bg-slate-50 focus:bg-white p-2.5 text-xs text-slate-800 outline-none resize-y">${escapeHtml(group.keywords)}</textarea>
+                    `;
+                    el.colorGroupsContainer.appendChild(card);
+                });
+
+                el.colorGroupsContainer.querySelectorAll('.grp-color').forEach(inp => {
+                    inp.addEventListener('input', e => {
+                        draftGroups[+e.target.dataset.idx].color = e.target.value;
+                    });
+                });
+                el.colorGroupsContainer.querySelectorAll('.grp-name').forEach(inp => {
+                    inp.addEventListener('input', e => {
+                        draftGroups[+e.target.dataset.idx].name = e.target.value;
+                    });
+                });
+                el.colorGroupsContainer.querySelectorAll('.grp-keywords').forEach(inp => {
+                    inp.addEventListener('input', e => {
+                        draftGroups[+e.target.dataset.idx].keywords = e.target.value;
+                    });
+                });
+                el.colorGroupsContainer.querySelectorAll('.grp-remove').forEach(btn => {
+                    btn.addEventListener('click', e => {
+                        draftGroups.splice(+e.target.dataset.idx, 1);
+                        renderDraftGroups();
+                    });
+                });
+            }
+
+            async function handlePdfFile(file) {
+                if (!file || file.type !== 'application/pdf') {
+                    showToast('Please select a valid PDF file.');
+                    return;
+                }
+                pdfFileName = file.name;
+                pagePenStrokes.clear();
+                pageScreenshots.clear();
+                lastFocusedPageNum = 1;
+
+                el.pdfDropzone.classList.add('hidden');
+                el.pdfViewerScroll.classList.add('hidden');
+                el.pdfLoadingState.classList.remove('hidden');
+                el.pdfLoadingState.classList.add('flex');
+
+                try {
+                    const arrayBuffer = await file.arrayBuffer();
+                    originalPdfBytes = new Uint8Array(arrayBuffer.slice(0));
+                    pdfDoc = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+
+                    el.leftPaneFileStatus.textContent = pdfFileName;
+                    el.toolbarFileName.textContent = pdfFileName;
+                    el.leftPanePageCount.textContent = `${pdfDoc.numPages} Page${pdfDoc.numPages === 1 ? '' : 's'}`;
+                    el.statPagesCount.textContent = pdfDoc.numPages;
+
+                    el.activeFileBadge.classList.remove('hidden');
+                    el.zoomControlsGroup.classList.remove('hidden');
+                    el.zoomControlsGroup.classList.add('inline-flex');
+                    el.uploadNewPdfLabel.classList.remove('hidden');
+                    el.uploadNewPdfLabel.classList.add('inline-flex');
+
+                    await renderAllPages();
+                    runHighlightScan();
+                } catch (err) {
+                    console.error(err);
+                    showToast('Failed to load PDF file.');
+                    el.pdfLoadingState.classList.add('hidden');
+                    el.pdfDropzone.classList.remove('hidden');
+                }
+            }
+
+            async function renderAllPages() {
+                if (!pdfDoc) return;
+                el.pdfViewerScroll.innerHTML = '';
+                el.zoomPercentLabel.textContent = `${Math.round(currentScale * 100)}%`;
+
+                const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+                for (let pageNum = 1; pageNum <= pdfDoc.numPages; pageNum++) {
+                    const page = await pdfDoc.getPage(pageNum);
+                    const viewport = page.getViewport({ scale: currentScale });
+
+                    const wrapper = document.createElement('div');
+                    wrapper.className = 'pdf-page-wrapper';
+                    wrapper.dataset.pageNumber = pageNum;
+                    wrapper.style.width = `${viewport.width}px`;
+                    wrapper.style.height = `${viewport.height}px`;
+
+                    wrapper.addEventListener('pointerdown', () => {
+                        lastFocusedPageNum = pageNum;
+                    });
+
+                    const canvas = document.createElement('canvas');
+                    canvas.className = 'pdf-base-canvas';
+                    canvas.width = Math.floor(viewport.width * dpr);
+                    canvas.height = Math.floor(viewport.height * dpr);
+                    canvas.style.width = `${viewport.width}px`;
+                    canvas.style.height = `${viewport.height}px`;
+
+                    const ctx = canvas.getContext('2d');
+                    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+                    const textLayerDiv = document.createElement('div');
+                    textLayerDiv.className = 'pdf-text-layer' + (penActive ? ' pen-active' : '');
+                    textLayerDiv.style.setProperty('--scale-factor', currentScale);
+                    textLayerDiv.style.width = `${viewport.width}px`;
+                    textLayerDiv.style.height = `${viewport.height}px`;
+
+                    const penCanvas = document.createElement('canvas');
+                    penCanvas.className = 'pdf-pen-canvas' + (penActive ? ' active' : '');
+                    penCanvas.dataset.pageNumber = pageNum;
+                    penCanvas.width = Math.floor(viewport.width * dpr);
+                    penCanvas.height = Math.floor(viewport.height * dpr);
+                    penCanvas.style.width = `${viewport.width}px`;
+                    penCanvas.style.height = `${viewport.height}px`;
+                    bindPenCanvasEvents(penCanvas, pageNum, viewport.width, viewport.height, dpr);
+
+                    const screenshotLayer = document.createElement('div');
+                    screenshotLayer.className = 'pdf-screenshot-layer';
+                    screenshotLayer.dataset.pageNumber = pageNum;
+
+                    wrapper.appendChild(canvas);
+                    wrapper.appendChild(textLayerDiv);
+                    wrapper.appendChild(penCanvas);
+                    wrapper.appendChild(screenshotLayer);
+                    el.pdfViewerScroll.appendChild(wrapper);
+
+                    await page.render({ canvasContext: ctx, viewport }).promise;
+                    const textContent = await page.getTextContent();
+
+                    await pdfjsLib.renderTextLayer({
+                        textContentSource: textContent,
+                        container: textLayerDiv,
+                        viewport,
+                        textDivs: []
+                    }).promise;
+
+                    textLayerDiv.querySelectorAll('span').forEach(span => {
+                        span.dataset.origText = span.textContent;
+                    });
+
+                    redrawPagePenCanvas(penCanvas, pageNum, viewport.width, viewport.height, dpr);
+                    renderPageScreenshots(screenshotLayer, pageNum, viewport.width, viewport.height);
+                }
+
+                el.pdfLoadingState.classList.add('hidden');
+                el.pdfLoadingState.classList.remove('flex');
+                el.pdfViewerScroll.classList.remove('hidden');
+            }
+
+            function bindPenCanvasEvents(canvas, pageNum, cssWidth, cssHeight, dpr) {
+                canvas.addEventListener('pointerdown', e => {
+                    if (!penActive) return;
+                    e.preventDefault();
+                    lastFocusedPageNum = pageNum;
+                    isDrawingPen = true;
+                    activePenCanvas = canvas;
+                    activePenPageNum = pageNum;
+                    canvas.setPointerCapture(e.pointerId);
+
+                    const rect = canvas.getBoundingClientRect();
+                    const nx = (e.clientX - rect.left) / cssWidth;
+                    const ny = (e.clientY - rect.top) / cssHeight;
+
+                    if (!pagePenStrokes.has(pageNum)) pagePenStrokes.set(pageNum, []);
+                    const stroke = {
+                        color: penColor,
+                        size: penSize,
+                        points: [{ x: nx, y: ny }]
+                    };
+                    pagePenStrokes.get(pageNum).push(stroke);
+                    redrawPagePenCanvas(canvas, pageNum, cssWidth, cssHeight, dpr);
+                });
+
+                canvas.addEventListener('pointermove', e => {
+                    if (!isDrawingPen || activePenCanvas !== canvas) return;
+                    const rect = canvas.getBoundingClientRect();
+                    const nx = (e.clientX - rect.left) / cssWidth;
+                    const ny = (e.clientY - rect.top) / cssHeight;
+                    const strokes = pagePenStrokes.get(pageNum) || [];
+                    const currentStroke = strokes[strokes.length - 1];
+                    if (currentStroke) {
+                        currentStroke.points.push({ x: nx, y: ny });
+                        redrawPagePenCanvas(canvas, pageNum, cssWidth, cssHeight, dpr);
+                    }
+                });
+
+                const finishStroke = e => {
+                    if (isDrawingPen && activePenCanvas === canvas) {
+                        isDrawingPen = false;
+                        activePenCanvas = null;
+                        activePenPageNum = null;
+                        if (canvas.hasPointerCapture(e.pointerId)) {
+                            canvas.releasePointerCapture(e.pointerId);
+                        }
+                    }
+                };
+
+                canvas.addEventListener('pointerup', finishStroke);
+                canvas.addEventListener('pointercancel', finishStroke);
+            }
+
+            function redrawPagePenCanvas(canvas, pageNum, cssWidth, cssHeight, dpr) {
+                const ctx = canvas.getContext('2d');
+                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                ctx.clearRect(0, 0, cssWidth, cssHeight);
+
+                const strokes = pagePenStrokes.get(pageNum) || [];
+                strokes.forEach(stroke => {
+                    if (!stroke.points.length) return;
+                    ctx.save();
+                    ctx.strokeStyle = stroke.color;
+                    ctx.lineWidth = stroke.size;
+                    ctx.lineCap = 'round';
+                    ctx.lineJoin = 'round';
+                    ctx.beginPath();
+                    ctx.moveTo(stroke.points[0].x * cssWidth, stroke.points[0].y * cssHeight);
+                    for (let i = 1; i < stroke.points.length; i++) {
+                        ctx.lineTo(stroke.points[i].x * cssWidth, stroke.points[i].y * cssHeight);
+                    }
+                    if (stroke.points.length === 1) {
+                        ctx.lineTo(stroke.points[0].x * cssWidth + 0.01, stroke.points[0].y * cssHeight + 0.01);
+                    }
+                    ctx.stroke();
+                    ctx.restore();
+                });
+            }
+
+            function setPenMode(enabled) {
+                penActive = enabled;
+                el.penToolBtn.classList.toggle('bg-slate-900', enabled);
+                el.penToolBtn.classList.toggle('text-white', enabled);
+                el.penToolBtn.classList.toggle('border-slate-900', enabled);
+                el.penToolBtn.classList.toggle('bg-white', !enabled);
+                el.penToolBtn.classList.toggle('text-slate-800', !enabled);
+                el.penToolBtn.classList.toggle('border-slate-300', !enabled);
+
+                el.penControlsGroup.classList.toggle('hidden', !enabled);
+                el.penControlsGroup.classList.toggle('inline-flex', enabled);
+
+                document.querySelectorAll('.pdf-pen-canvas').forEach(c => {
+                    c.classList.toggle('active', enabled);
+                });
+                document.querySelectorAll('.pdf-text-layer').forEach(t => {
+                    t.classList.toggle('pen-active', enabled);
+                });
+            }
+
+            function addScreenshotToPage(dataUrl, pageNum) {
+                if (!pdfDoc) {
+                    showToast('Upload a PDF document first.');
+                    return;
+                }
+                const targetPage = pageNum || lastFocusedPageNum || 1;
+                const targetDocument = pdfDoc;
+                const img = new Image();
+                img.onload = () => {
+                    if (pdfDoc !== targetDocument) return;
+                    const maxW = 0.45;
+                    const aspect = img.naturalHeight / (img.naturalWidth || 1);
+                    const wRatio = Math.min(maxW, 0.5);
+                    const hRatio = wRatio * aspect * 0.75;
+
+                    if (!pageScreenshots.has(targetPage)) pageScreenshots.set(targetPage, []);
+                    const item = {
+                        id: `shot_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+                        dataUrl,
+                        xRatio: 0.1,
+                        yRatio: 0.1,
+                        wRatio,
+                        hRatio: Math.min(Math.max(hRatio, 0.08), 0.75),
+                        ocrLines: [],
+                        highlights: []
+                    };
+                    pageScreenshots.get(targetPage).push(item);
+
+                    const wrapper = el.pdfViewerScroll.querySelector(`.pdf-page-wrapper[data-page-number="${targetPage}"]`);
+                    if (wrapper) {
+                        const layer = wrapper.querySelector('.pdf-screenshot-layer');
+                        const cssW = parseFloat(wrapper.style.width);
+                        const cssH = parseFloat(wrapper.style.height);
+                        renderPageScreenshots(layer, targetPage, cssW, cssH);
+                        wrapper.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                    }
+                    runHighlightScan();
+                    showToast(`Screenshot added to Page ${targetPage}. Reading its text...`);
+                    queueScreenshotOcr(item, img, targetPage);
+                };
+                img.onerror = () => showToast('Could not load the screenshot image.');
+                img.src = dataUrl;
+            }
+
+            function screenshotIsCurrent(item, pageNum) {
+                return (pageScreenshots.get(pageNum) || []).includes(item);
+            }
+
+            function queueScreenshotOcr(item, img, pageNum) {
+                ocrQueue = ocrQueue.then(async () => {
+                    if (!screenshotIsCurrent(item, pageNum)) return;
+                    if (!ocrWorker) ocrWorker = await window.createOfflineOcrWorker();
+                    if (!screenshotIsCurrent(item, pageNum)) return;
+
+                    const scale = img.naturalWidth < 1400
+                        ? Math.min(2.2, 1600 / Math.max(img.naturalWidth, 1))
+                        : 1;
+                    const canvas = document.createElement('canvas');
+                    canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+                    canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+                    canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+                    const { data } = await ocrWorker.recognize(canvas);
+                    if (!screenshotIsCurrent(item, pageNum)) return;
+
+                    const normalizeBox = box => ({
+                        x0: box.x0 / canvas.width, y0: box.y0 / canvas.height,
+                        x1: box.x1 / canvas.width, y1: box.y1 / canvas.height
+                    });
+                    item.ocrLines = (data.lines || []).map(line => {
+                        let text = '';
+                        const words = [];
+                        (line.words || []).forEach(word => {
+                            const value = (word.text || '').trim();
+                            if (!value || !word.bbox) return;
+                            if (text) text += ' ';
+                            const start = text.length;
+                            text += value;
+                            let symbolText = '';
+                            const symbols = (word.symbols || []).filter(symbol => symbol.text && symbol.bbox).map(symbol => {
+                                const symbolStart = symbolText.length;
+                                symbolText += symbol.text;
+                                return { start: symbolStart, end: symbolText.length, box: normalizeBox(symbol.bbox) };
+                            });
+                            words.push({
+                                start, end: text.length, box: normalizeBox(word.bbox),
+                                symbols: symbolText === value ? symbols : []
+                            });
+                        });
+                        return { text, words };
+                    }).filter(line => line.text);
+                    if (highlightsEnabled) runHighlightScan();
+                    showToast(item.ocrLines.length
+                        ? `Screenshot on Page ${pageNum} scanned for saved keywords.`
+                        : 'No text detected in the screenshot. Try a clearer image.');
+                }).catch(error => {
+                    console.error('Screenshot OCR failed:', error);
+                    if (screenshotIsCurrent(item, pageNum)) {
+                        showToast('Could not read screenshot text. Please try adding the image again.');
+                    }
+                });
+            }
+
+            function renderPageScreenshots(layer, pageNum, cssWidth, cssHeight) {
+                layer.innerHTML = '';
+                const list = pageScreenshots.get(pageNum) || [];
+                list.forEach((item, idx) => {
+                    const box = document.createElement('div');
+                    box.className = 'pdf-screenshot-item';
+                    box.dataset.screenshotId = item.id;
+                    box.style.left = `${item.xRatio * cssWidth}px`;
+                    box.style.top = `${item.yRatio * cssHeight}px`;
+                    box.style.width = `${item.wRatio * cssWidth}px`;
+                    box.style.height = `${item.hRatio * cssHeight}px`;
+
+                    const imgEl = document.createElement('img');
+                    imgEl.src = item.dataUrl;
+                    imgEl.alt = 'Pasted screenshot';
+
+                    const delBtn = document.createElement('button');
+                    delBtn.type = 'button';
+                    delBtn.className = 'pdf-screenshot-delete';
+                    delBtn.title = 'Remove Screenshot';
+                    delBtn.textContent = '×';
+                    delBtn.addEventListener('pointerdown', e => e.stopPropagation());
+                    delBtn.addEventListener('click', e => {
+                        e.stopPropagation();
+                        list.splice(idx, 1);
+                        renderPageScreenshots(layer, pageNum, cssWidth, cssHeight);
+                        if (highlightsEnabled) runHighlightScan();
+                    });
+
+                    const resizeHandle = document.createElement('div');
+                    resizeHandle.className = 'pdf-screenshot-resize';
+                    resizeHandle.title = 'Drag to Resize';
+
+                    box.appendChild(imgEl);
+                    box.appendChild(delBtn);
+                    box.appendChild(resizeHandle);
+                    layer.appendChild(box);
+
+                    box.addEventListener('pointerdown', e => {
+                        if (e.target === resizeHandle || e.target === delBtn) return;
+                        e.preventDefault();
+                        e.stopPropagation();
+                        lastFocusedPageNum = pageNum;
+                        box.setPointerCapture(e.pointerId);
+                        const startX = e.clientX;
+                        const startY = e.clientY;
+                        const origX = item.xRatio * cssWidth;
+                        const origY = item.yRatio * cssHeight;
+
+                        const onMove = moveEv => {
+                            const nextX = Math.max(0, Math.min(cssWidth - item.wRatio * cssWidth, origX + (moveEv.clientX - startX)));
+                            const nextY = Math.max(0, Math.min(cssHeight - item.hRatio * cssHeight, origY + (moveEv.clientY - startY)));
+                            item.xRatio = nextX / cssWidth;
+                            item.yRatio = nextY / cssHeight;
+                            box.style.left = `${nextX}px`;
+                            box.style.top = `${nextY}px`;
+                        };
+
+                        const onUp = upEv => {
+                            box.removeEventListener('pointermove', onMove);
+                            box.removeEventListener('pointerup', onUp);
+                            if (box.hasPointerCapture(upEv.pointerId)) box.releasePointerCapture(upEv.pointerId);
+                        };
+
+                        box.addEventListener('pointermove', onMove);
+                        box.addEventListener('pointerup', onUp);
+                    });
+
+                    resizeHandle.addEventListener('pointerdown', e => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        lastFocusedPageNum = pageNum;
+                        resizeHandle.setPointerCapture(e.pointerId);
+                        const startX = e.clientX;
+                        const startY = e.clientY;
+                        const origW = item.wRatio * cssWidth;
+                        const origH = item.hRatio * cssHeight;
+
+                        const onMove = moveEv => {
+                            const nextW = Math.max(40, Math.min(cssWidth - item.xRatio * cssWidth, origW + (moveEv.clientX - startX)));
+                            const nextH = Math.max(30, Math.min(cssHeight - item.yRatio * cssHeight, origH + (moveEv.clientY - startY)));
+                            item.wRatio = nextW / cssWidth;
+                            item.hRatio = nextH / cssHeight;
+                            box.style.width = `${nextW}px`;
+                            box.style.height = `${nextH}px`;
+                        };
+
+                        const onUp = upEv => {
+                            resizeHandle.removeEventListener('pointermove', onMove);
+                            resizeHandle.removeEventListener('pointerup', onUp);
+                            if (resizeHandle.hasPointerCapture(upEv.pointerId)) resizeHandle.releasePointerCapture(upEv.pointerId);
+                        };
+
+                        resizeHandle.addEventListener('pointermove', onMove);
+                        resizeHandle.addEventListener('pointerup', onUp);
+                    });
+                });
+            }
+
+            function hexToRgbNorm(hex) {
+                const clean = (hex || '#000000').replace('#', '');
+                const full = clean.length === 3
+                    ? clean.split('').map(c => c + c).join('')
+                    : clean.padEnd(6, '0').slice(0, 6);
+                const num = parseInt(full, 16);
+                return {
+                    r: ((num >> 16) & 255) / 255,
+                    g: ((num >> 8) & 255) / 255,
+                    b: (num & 255) / 255
+                };
+            }
+
+            async function savePdfToLocalDrive() {
+                if (!pdfDoc || !originalPdfBytes || !window.PDFLib) {
+                    showToast('Load a PDF file first before saving.');
+                    return;
+                }
+
+                try {
+                    const { PDFDocument, rgb } = window.PDFLib;
+                    const doc = await PDFDocument.load(originalPdfBytes);
+                    const pages = doc.getPages();
+
+                    for (let i = 0; i < pages.length; i++) {
+                        const pageNum = i + 1;
+                        const pdfPage = pages[i];
+                        const { width: pdfW, height: pdfH } = pdfPage.getSize();
+                        const pageWrapper = el.pdfViewerScroll.querySelector(`.pdf-page-wrapper[data-page-number="${pageNum}"]`);
+
+                        if (pageWrapper) {
+                            const wrapperRect = pageWrapper.getBoundingClientRect();
+                            if (wrapperRect.width > 0 && wrapperRect.height > 0) {
+                                const marks = pageWrapper.querySelectorAll('.pdf-hl-mark');
+                                for (const mark of marks) {
+                                    const mRect = mark.getBoundingClientRect();
+                                    if (mRect.width <= 0 || mRect.height <= 0) continue;
+                                    const xNorm = (mRect.left - wrapperRect.left) / wrapperRect.width;
+                                    const yNorm = (mRect.top - wrapperRect.top) / wrapperRect.height;
+                                    const wNorm = mRect.width / wrapperRect.width;
+                                    const hNorm = mRect.height / wrapperRect.height;
+
+                                    const bgCol = hexToRgbNorm(mark.style.backgroundColor.startsWith('#')
+                                        ? mark.style.backgroundColor
+                                        : (() => {
+                                            const tmp = document.createElement('div');
+                                            tmp.style.color = mark.style.backgroundColor;
+                                            document.body.appendChild(tmp);
+                                            const computed = getComputedStyle(tmp).color;
+                                            tmp.remove();
+                                            const parts = computed.match(/\d+/g) || [253, 224, 71];
+                                            return '#' + parts.slice(0, 3).map(n => Number(n).toString(16).padStart(2, '0')).join('');
+                                        })());
+
+                                    pdfPage.drawRectangle({
+                                        x: xNorm * pdfW,
+                                        y: pdfH - (yNorm + hNorm) * pdfH,
+                                        width: wNorm * pdfW,
+                                        height: hNorm * pdfH,
+                                        color: rgb(bgCol.r, bgCol.g, bgCol.b),
+                                        opacity: 0.42
+                                    });
+                                }
+                            }
+                        }
+
+                        const strokes = pagePenStrokes.get(pageNum) || [];
+                        for (const stroke of strokes) {
+                            if (!stroke.points || stroke.points.length < 2) continue;
+                            const col = hexToRgbNorm(stroke.color);
+                            for (let p = 1; p < stroke.points.length; p++) {
+                                const pt1 = stroke.points[p - 1];
+                                const pt2 = stroke.points[p];
+                                pdfPage.drawLine({
+                                    start: { x: pt1.x * pdfW, y: pdfH - pt1.y * pdfH },
+                                    end: { x: pt2.x * pdfW, y: pdfH - pt2.y * pdfH },
+                                    thickness: stroke.size,
+                                    color: rgb(col.r, col.g, col.b)
+                                });
+                            }
+                        }
+
+                        const shots = pageScreenshots.get(pageNum) || [];
+                        for (const shot of shots) {
+                            const res = await fetch(shot.dataUrl);
+                            const bytes = new Uint8Array(await res.arrayBuffer());
+                            const isJpeg = shot.dataUrl.startsWith('data:image/jpeg') || shot.dataUrl.startsWith('data:image/jpg');
+                            const embeddedImg = isJpeg ? await doc.embedJpg(bytes) : await doc.embedPng(bytes);
+
+                            const imgW = shot.wRatio * pdfW;
+                            const imgH = shot.hRatio * pdfH;
+                            const imgX = shot.xRatio * pdfW;
+                            const imgY = pdfH - (shot.yRatio * pdfH) - imgH;
+
+                            pdfPage.drawImage(embeddedImg, {
+                                x: imgX,
+                                y: imgY,
+                                width: imgW,
+                                height: imgH
+                            });
+                            for (const highlight of shot.highlights) {
+                                const color = hexToRgbNorm(highlight.color);
+                                pdfPage.drawRectangle({
+                                    x: imgX + highlight.x * imgW,
+                                    y: imgY + (1 - highlight.y - highlight.height) * imgH,
+                                    width: highlight.width * imgW,
+                                    height: highlight.height * imgH,
+                                    color: rgb(color.r, color.g, color.b),
+                                    opacity: 0.42
+                                });
+                            }
+                        }
+                    }
+
+                    const savedBytes = await doc.save();
+                    const blob = new Blob([savedBytes], { type: 'application/pdf' });
+                    const baseName = (pdfFileName || 'document.pdf').replace(/\.pdf$/i, '');
+                    const downloadName = `${baseName}_edited.pdf`;
+
+                    if (typeof window.showSaveFilePicker === 'function') {
+                        try {
+                            const handle = await window.showSaveFilePicker({
+                                suggestedName: downloadName,
+                                types: [{
+                                    description: 'PDF Document',
+                                    accept: { 'application/pdf': ['.pdf'] }
+                                }]
+                            });
+                            const writable = await handle.createWritable();
+                            await writable.write(blob);
+                            await writable.close();
+                            showToast(`Saved ${handle.name} to your local drive.`);
+                            return;
+                        } catch (pickerErr) {
+                            if (pickerErr && pickerErr.name === 'AbortError') return;
+                        }
+                    }
+
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = downloadName;
+                    document.body.appendChild(a);
+                    a.click();
+                    a.remove();
+                    setTimeout(() => URL.revokeObjectURL(url), 1000);
+                    showToast(`Downloaded ${downloadName} to your local drive.`);
+                } catch (err) {
+                    console.error(err);
+                    showToast('Failed to save edited PDF.');
+                }
+            }
+
+            function escapeHtml(str) {
+                return String(str)
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;');
+            }
+
+            function clearHighlightsOnly() {
+                document.querySelectorAll('.pdf-text-layer span').forEach(span => {
+                    if (span.dataset.origText !== undefined) {
+                        span.textContent = span.dataset.origText;
+                    }
+                });
+                document.querySelectorAll('.screenshot-hl-mark').forEach(mark => mark.remove());
+                pageScreenshots.forEach(shots => shots.forEach(shot => { shot.highlights = []; }));
+                allMatches = [];
+                activeMatchIndex = -1;
+                updateMatchUI();
+            }
+
+            function runHighlightScan() {
+                if (!pdfDoc) {
+                    showToast('Upload a PDF document first.');
+                    return;
+                }
+
+                highlightsEnabled = true;
+                clearHighlightsOnly();
+
+                let search;
+                try {
+                    search = window.buildWordFinderSearch(settings.colorGroups, settings.wholeWord);
+                } catch (error) {
+                    console.error('Could not load hardcoded group settings:', error);
+                    showToast('Could not load hardcoded group settings. Check browser storage.');
+                    renderResultsPanel();
+                    return;
+                }
+
+                if (!search.hasTerms) {
+                    renderResultsPanel();
+                    return;
+                }
+
+                const pages = el.pdfViewerScroll.querySelectorAll('.pdf-page-wrapper');
+                pages.forEach(pageWrapper => {
+                    const pageNum = Number(pageWrapper.dataset.pageNumber);
+                    const spans = Array.from(pageWrapper.querySelectorAll('.pdf-text-layer span'));
+                    let text = '';
+                    const mappings = [];
+                    const originals = [];
+                    spans.forEach((span, spanIndex) => {
+                        const original = span.dataset.origText ?? span.textContent ?? '';
+                        originals.push(original);
+                        if (text && original && !/\s$/.test(text) && !/^\s/.test(original)) {
+                            text += ' ';
+                            mappings.push(null);
+                        }
+                        for (let i = 0; i < original.length; i++) {
+                            text += original[i];
+                            mappings.push({ spanIndex, offset: i });
+                        }
+                    });
+                    const ranges = new Map();
+                    search.find(text).forEach(match => {
+                        const info = match.info;
+                        const result = {
+                            index: allMatches.length, pageNum, word: match.text,
+                            groupId: info.groupId, groupName: info.groupName, color: info.color,
+                            tooltip: info.tooltip, element: null,
+                            snippet: text.slice(Math.max(0, match.index - 50), Math.min(text.length, match.end + 50)).trim()
+                        };
+                        const bySpan = new Map();
+                        for (let pos = match.index; pos < match.end; pos++) {
+                            const mapping = mappings[pos];
+                            if (!mapping) continue;
+                            const range = bySpan.get(mapping.spanIndex);
+                            if (range) range.end = mapping.offset + 1;
+                            else bySpan.set(mapping.spanIndex, { start: mapping.offset, end: mapping.offset + 1, result });
+                        }
+                        bySpan.forEach((range, spanIndex) => {
+                            if (!ranges.has(spanIndex)) ranges.set(spanIndex, []);
+                            ranges.get(spanIndex).push(range);
+                        });
+                        if (bySpan.size) allMatches.push(result);
+                    });
+                    ranges.forEach((items, spanIndex) => {
+                        const span = spans[spanIndex];
+                        const original = originals[spanIndex];
+                        const frag = document.createDocumentFragment();
+                        let cursor = 0;
+                        items.forEach(range => {
+                            if (range.start > cursor) frag.appendChild(document.createTextNode(original.slice(cursor, range.start)));
+                            const mark = document.createElement('mark');
+                            mark.className = 'pdf-hl-mark';
+                            mark.style.backgroundColor = range.result.color;
+                            mark.title = range.result.tooltip;
+                            mark.dataset.matchIdx = range.result.index;
+                            mark.textContent = original.slice(range.start, range.end);
+                            if (!range.result.element) range.result.element = mark;
+                            frag.appendChild(mark);
+                            cursor = range.end;
+                        });
+                        frag.appendChild(document.createTextNode(original.slice(cursor)));
+                        span.replaceChildren(frag);
+                    });
+
+                    const screenshots = pageScreenshots.get(pageNum) || [];
+                    screenshots.forEach(item => {
+                        const box = pageWrapper.querySelector(`.pdf-screenshot-item[data-screenshot-id="${item.id}"]`);
+                        if (!box) return;
+                        if (!box.dataset.highlightHoverBound) {
+                            window.hardcodedWordGroups.bindHover(box, '.screenshot-hl-mark');
+                            box.dataset.highlightHoverBound = 'true';
+                        }
+                        const line = { text: '', words: [] };
+                        item.ocrLines.forEach(ocrLine => {
+                            if (line.text) line.text += '\n';
+                            const offset = line.text.length;
+                            line.text += ocrLine.text;
+                            line.words.push(...ocrLine.words.map(word => ({
+                                ...word, start: word.start + offset, end: word.end + offset
+                            })));
+                        });
+                        for (const match of search.find(line.text)) {
+                            const info = match.info;
+                            const markElements = [];
+                            line.words.forEach(word => {
+                                const start = Math.max(match.index, word.start) - word.start;
+                                const end = Math.min(match.end, word.end) - word.start;
+                                if (start >= end) return;
+
+                                const selected = word.symbols.filter(symbol => symbol.start < end && symbol.end > start);
+                                const wordLength = word.end - word.start;
+                                const bounds = selected.length ? {
+                                    x0: Math.min(...selected.map(symbol => symbol.box.x0)),
+                                    y0: Math.min(...selected.map(symbol => symbol.box.y0)),
+                                    x1: Math.max(...selected.map(symbol => symbol.box.x1)),
+                                    y1: Math.max(...selected.map(symbol => symbol.box.y1))
+                                } : {
+                                    x0: word.box.x0 + (word.box.x1 - word.box.x0) * start / wordLength,
+                                    y0: word.box.y0,
+                                    x1: word.box.x0 + (word.box.x1 - word.box.x0) * end / wordLength,
+                                    y1: word.box.y1
+                                };
+                                const x = Math.max(0, Math.min(1, bounds.x0));
+                                const y = Math.max(0, Math.min(1, bounds.y0));
+                                const width = Math.max(0, Math.min(1, bounds.x1) - x);
+                                const height = Math.max(0, Math.min(1, bounds.y1) - y);
+                                if (!width || !height) return;
+                                const highlight = { x, y, width, height, color: info.color };
+                                item.highlights.push(highlight);
+                                const mark = document.createElement('span');
+                                mark.className = 'screenshot-hl-mark';
+                                mark.title = info.tooltip;
+                                mark.style.left = `${x * 100}%`;
+                                mark.style.top = `${y * 100}%`;
+                                mark.style.width = `${width * 100}%`;
+                                mark.style.height = `${height * 100}%`;
+                                mark.style.backgroundColor = info.color;
+                                box.appendChild(mark);
+                                markElements.push(mark);
+                            });
+                            if (markElements.length) {
+                                const index = allMatches.length;
+                                markElements.forEach(mark => { mark.dataset.matchIdx = index; });
+                                allMatches.push({
+                                    index, pageNum, word: match.text, groupId: info.groupId,
+                                    groupName: info.groupName, color: info.color,
+                                    tooltip: info.tooltip, element: markElements[0], snippet: line.text, source: 'screenshot'
+                                });
+                            }
+                        }
+                    });
+                });
+
+                updateMatchUI();
+                renderResultsPanel();
+            }
+
+            function updateMatchUI() {
+                const total = allMatches.length;
+                el.toolbarTotalMatches.textContent = total;
+                el.statTotalMatches.textContent = total;
+                el.rightPaneMatchBadge.textContent = `${total} Match${total === 1 ? '' : 'es'}`;
+
+                if (total > 0) {
+                    el.matchNavGroup.classList.remove('hidden');
+                    el.matchNavGroup.classList.add('inline-flex');
+                    el.matchPositionText.textContent = `${activeMatchIndex >= 0 ? activeMatchIndex + 1 : 0} / ${total}`;
+                } else {
+                    el.matchNavGroup.classList.add('hidden');
+                    el.matchNavGroup.classList.remove('inline-flex');
+                    el.matchPositionText.textContent = '0 / 0';
+                }
+            }
+
+            function focusMatch(index) {
+                if (index < 0 || index >= allMatches.length) return;
+
+                if (activeMatchIndex >= 0 && allMatches[activeMatchIndex]?.element) {
+                    allMatches[activeMatchIndex].element.classList.remove('active-match');
+                }
+
+                activeMatchIndex = index;
+                const match = allMatches[index];
+                const markEl = match.element;
+
+                const textLayer = markEl.closest('.pdf-text-layer');
+                if (textLayer) {
+                    textLayer.scrollTop = 0;
+                    textLayer.scrollLeft = 0;
+                }
+
+                markEl.classList.add('active-match');
+
+                const container = el.pdfViewerScroll;
+                const containerRect = container.getBoundingClientRect();
+                const markRect = markEl.getBoundingClientRect();
+
+                const targetTop = container.scrollTop + (markRect.top - containerRect.top) - (container.clientHeight / 2) + (markRect.height / 2);
+                const targetLeft = container.scrollLeft + (markRect.left - containerRect.left) - (container.clientWidth / 2) + (markRect.width / 2);
+
+                container.scrollTo({
+                    top: Math.max(0, targetTop),
+                    left: Math.max(0, targetLeft),
+                    behavior: 'smooth'
+                });
+
+                el.resultsScrollContainer.querySelectorAll('.result-item-btn').forEach(btn => {
+                    const isCurrent = Number(btn.dataset.matchIdx) === index;
+                    btn.classList.toggle('ring-2', isCurrent);
+                    btn.classList.toggle('ring-slate-900', isCurrent);
+                    btn.classList.toggle('bg-slate-100', isCurrent);
+                });
+
+                updateMatchUI();
+            }
+
+            function renderResultsPanel() {
+                el.resultsScrollContainer.innerHTML = '';
+
+                if (allMatches.length === 0) {
+                    el.resultsScrollContainer.innerHTML = `
+                        <div class="flex-1 flex flex-col items-center justify-center text-center p-5 text-slate-500">
+                            <p class="text-sm font-bold dynamic-text mb-1">No highlighted words found</p>
+                            <p class="text-xs text-slate-500 max-w-xs">
+                                Open Settings to add keywords to your color groups, then click FIND.
+                            </p>
+                        </div>
+                    `;
+                    return;
+                }
+
+                const grouped = new Map();
+                settings.colorGroups.forEach(g => {
+                    grouped.set(g.id, { group: g, items: [] });
+                });
+                allMatches.forEach(m => {
+                    if (!grouped.has(m.groupId)) {
+                        grouped.set(m.groupId, {
+                            group: { id: m.groupId, name: m.groupName, color: m.color },
+                            items: []
+                        });
+                    }
+                    grouped.get(m.groupId).items.push(m);
+                });
+
+                grouped.forEach(({ group, items }) => {
+                    if (items.length === 0) return;
+
+                    const section = document.createElement('div');
+                    section.className = 'border border-slate-200 rounded-lg overflow-hidden bg-white shadow-2xs';
+
+                    const header = document.createElement('div');
+                    header.className = 'px-3 py-2 flex items-center justify-between border-b border-slate-200';
+                    header.style.backgroundColor = `${group.color}55`;
+                    header.innerHTML = `
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="w-3.5 h-3.5 rounded-xs border border-slate-700/40 flex-none" style="background-color: ${group.color}"></span>
+                            <span class="text-xs font-bold text-slate-900 truncate">${escapeHtml(group.name || 'Color Group')}</span>
+                        </div>
+                        <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-white/90 text-slate-800 border border-slate-300/70 flex-none">
+                            ${items.length}
+                        </span>
+                    `;
+
+                    const list = document.createElement('div');
+                    list.className = 'divide-y divide-slate-100';
+
+                    items.forEach(m => {
+                        const btn = document.createElement('button');
+                        btn.type = 'button';
+                        btn.dataset.matchIdx = m.index;
+                        btn.title = m.tooltip || m.groupName;
+                        btn.className = 'result-item-btn w-full text-left px-3 py-2 hover:bg-slate-50 transition flex items-start justify-between gap-2 cursor-pointer';
+                        btn.innerHTML = `
+                            <div class="min-w-0 flex-1">
+                                <span class="inline-block text-xs font-bold px-1.5 py-0.5 rounded text-slate-900" style="background-color: ${m.color}; ${m.color === '#0000ff' || m.color === '#006400' ? 'color: white;' : ''}">${escapeHtml(m.word)}</span>
+                                <p class="text-[11px] text-slate-600 truncate mt-1">${escapeHtml(m.snippet)}</p>
+                            </div>
+                            <span class="text-[10px] font-bold text-slate-500 uppercase flex-none pt-0.5">P.${m.pageNum}${m.source === 'screenshot' ? ' · Image' : ''}</span>
+                        `;
+                        btn.addEventListener('click', () => focusMatch(m.index));
+                        list.appendChild(btn);
+                    });
+
+                    section.appendChild(header);
+                    section.appendChild(list);
+                    el.resultsScrollContainer.appendChild(section);
+                });
+            }
+
+            window.hardcodedWordGroups.mount(document.getElementById('hardcodedGroupsButton'), () => {
+                applyThemeAndSummary();
+                if (pdfDoc && highlightsEnabled) runHighlightScan();
+            });
+            el.openSettingsBtn.addEventListener('click', openSettingsModal);
+            window.addEventListener('message', event => {
+                if (event.source === window.parent &&
+                    event.data &&
+                    event.data.type === 'multi-tool-open-settings') {
+                    openSettingsModal();
+                }
+            });
+            el.activeGroupsPillBtn.addEventListener('click', openSettingsModal);
+            el.closeSettingsXBtn.addEventListener('click', closeSettingsModal);
+            el.cancelSettingsBtn.addEventListener('click', closeSettingsModal);
+
+            el.settingsModal.addEventListener('click', e => {
+                if (e.target === el.settingsModal) closeSettingsModal();
+            });
+
+            document.querySelectorAll('.modal-tab-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const tabId = btn.dataset.tab;
+                    document.querySelectorAll('.modal-tab-btn').forEach(b => {
+                        const active = b.dataset.tab === tabId;
+                        b.classList.toggle('border-slate-900', active);
+                        b.classList.toggle('text-slate-900', active);
+                        b.classList.toggle('border-transparent', !active);
+                        b.classList.toggle('text-slate-500', !active);
+                    });
+                    document.querySelectorAll('.modal-tab-panel').forEach(panel => {
+                        panel.classList.toggle('hidden', panel.id !== `tab-${tabId}`);
+                    });
+                });
+            });
+
+            el.addColorGroupBtn.addEventListener('click', () => {
+                const nextNum = draftGroups.length + 1;
+                const color = PRESET_COLORS[(nextNum - 1) % PRESET_COLORS.length];
+                draftGroups.push({
+                    id: `grp_${Date.now()}_${nextNum}`,
+                    name: `Group ${nextNum}`,
+                    color,
+                    keywords: ''
+                });
+                renderDraftGroups();
+            });
+
+            bindColorPair(el.modalBgColorPicker, el.modalBgColorHex);
+            bindColorPair(el.modalBtnColorPicker, el.modalBtnColorHex);
+            bindColorPair(el.modalBtnTextColorPicker, el.modalBtnTextColorHex);
+            bindColorPair(el.modalMainTextColorPicker, el.modalMainTextColorHex);
+
+            el.modalBaseFontSize.addEventListener('input', () => {
+                el.baseFontSizeVal.textContent = `${el.modalBaseFontSize.value}px`;
+            });
+            el.modalHeaderFontSize.addEventListener('input', () => {
+                el.headerFontSizeVal.textContent = `${el.modalHeaderFontSize.value}px`;
+            });
+
+            el.saveSettingsBtn.addEventListener('click', () => {
+                const next = {
+                    headerTitle: el.modalHeaderTitleInput.value.trim() || 'Word Finder',
+                    appBg: el.modalBgColorPicker.value,
+                    btnBg: el.modalBtnColorPicker.value,
+                    btnText: el.modalBtnTextColorPicker.value,
+                    textPrimary: el.modalMainTextColorPicker.value,
+                    fontFamily: el.modalFontFamilySelect.value,
+                    baseFontSize: Number(el.modalBaseFontSize.value),
+                    headerFontSize: Number(el.modalHeaderFontSize.value),
+                    wholeWord: el.modalWholeWordCheckbox.checked,
+                    colorGroups: draftGroups.map((g, i) => ({
+                        id: g.id || `grp_${i + 1}`,
+                        name: (g.name || '').trim() || `Group ${i + 1}`,
+                        color: g.color || '#fde047',
+                        keywords: g.keywords || ''
+                    }))
+                };
+                if (!saveSettingsToStorage(next)) return;
+                settings = next;
+                applyThemeAndSummary();
+                closeSettingsModal();
+                showToast('Settings saved & applied.');
+                if (pdfDoc) runHighlightScan();
+            });
+
+            el.resetSettingsBtn.addEventListener('click', () => {
+                const next = structuredClone(defaultSettings);
+                if (!saveSettingsToStorage(next)) return;
+                settings = next;
+                applyThemeAndSummary();
+                openSettingsModal();
+                showToast('Reset to default settings.');
+                if (pdfDoc) runHighlightScan();
+            });
+
+            el.findActionBtn.addEventListener('click', () => {
+                runHighlightScan();
+                if (allMatches.length > 0) {
+                    focusMatch(0);
+                    showToast(`Found ${allMatches.length} match${allMatches.length === 1 ? '' : 'es'}.`);
+                } else if (pdfDoc) {
+                    showToast('No matching keywords found.');
+                }
+            });
+
+            el.clearActionBtn.addEventListener('click', () => {
+                highlightsEnabled = false;
+                clearHighlightsOnly();
+                renderResultsPanel();
+                showToast('Highlights cleared.');
+            });
+
+            el.savePdfBtn.addEventListener('click', savePdfToLocalDrive);
+
+            el.penToolBtn.addEventListener('click', () => {
+                setPenMode(!penActive);
+                showToast(penActive ? 'Pen tool enabled. Draw directly on PDF pages.' : 'Pen tool disabled.');
+            });
+
+            el.penColorInput.addEventListener('input', e => {
+                penColor = e.target.value;
+            });
+
+            el.penSizeInput.addEventListener('input', e => {
+                penSize = Number(e.target.value);
+            });
+
+            el.penUndoBtn.addEventListener('click', async () => {
+                const strokes = pagePenStrokes.get(lastFocusedPageNum);
+                if (strokes && strokes.length > 0) {
+                    strokes.pop();
+                    await renderAllPages();
+                    runHighlightScan();
+                    showToast(`Undid pen stroke on Page ${lastFocusedPageNum}.`);
+                }
+            });
+
+            el.penClearBtn.addEventListener('click', async () => {
+                if (pagePenStrokes.has(lastFocusedPageNum)) {
+                    pagePenStrokes.delete(lastFocusedPageNum);
+                    await renderAllPages();
+                    runHighlightScan();
+                    showToast(`Cleared pen drawings on Page ${lastFocusedPageNum}.`);
+                }
+            });
+
+            el.pasteScreenshotBtn.addEventListener('click', async () => {
+                if (!pdfDoc) {
+                    showToast('Upload a PDF document first.');
+                    return;
+                }
+                if (navigator.clipboard && navigator.clipboard.read) {
+                    try {
+                        const items = await navigator.clipboard.read();
+                        for (const item of items) {
+                            const imgType = item.types.find(t => t.startsWith('image/'));
+                            if (imgType) {
+                                const blob = await item.getType(imgType);
+                                const reader = new FileReader();
+                                reader.onload = () => addScreenshotToPage(reader.result, lastFocusedPageNum);
+                                reader.readAsDataURL(blob);
+                                return;
+                            }
+                        }
+                    } catch {}
+                }
+                el.screenshotFileInput.click();
+            });
+
+            el.screenshotFileInput.addEventListener('change', e => {
+                const file = e.target.files?.[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = () => addScreenshotToPage(reader.result, lastFocusedPageNum);
+                reader.readAsDataURL(file);
+                e.target.value = '';
+            });
+
+            document.addEventListener('paste', e => {
+                if (!pdfDoc) return;
+                const activeTag = document.activeElement?.tagName;
+                if (activeTag === 'INPUT' || activeTag === 'TEXTAREA') return;
+                const items = e.clipboardData?.items;
+                if (!items) return;
+                for (const item of items) {
+                    if (item.type.startsWith('image/')) {
+                        const blob = item.getAsFile();
+                        if (blob) {
+                            e.preventDefault();
+                            const reader = new FileReader();
+                            reader.onload = () => addScreenshotToPage(reader.result, lastFocusedPageNum);
+                            reader.readAsDataURL(blob);
+                            break;
+                        }
+                    }
+                }
+            });
+
+            el.prevMatchBtn.addEventListener('click', () => {
+                if (allMatches.length === 0) return;
+                const nextIdx = activeMatchIndex <= 0 ? allMatches.length - 1 : activeMatchIndex - 1;
+                focusMatch(nextIdx);
+            });
+
+            el.nextMatchBtn.addEventListener('click', () => {
+                if (allMatches.length === 0) return;
+                const nextIdx = activeMatchIndex >= allMatches.length - 1 ? 0 : activeMatchIndex + 1;
+                focusMatch(nextIdx);
+            });
+
+            el.zoomInBtn.addEventListener('click', async () => {
+                if (!pdfDoc) return;
+                currentScale = Math.min(2.75, +(currentScale + 0.15).toFixed(2));
+                await renderAllPages();
+                runHighlightScan();
+            });
+
+            el.zoomOutBtn.addEventListener('click', async () => {
+                if (!pdfDoc) return;
+                currentScale = Math.max(0.55, +(currentScale - 0.15).toFixed(2));
+                await renderAllPages();
+                runHighlightScan();
+            });
+
+            el.zoomFitBtn.addEventListener('click', async () => {
+                if (!pdfDoc) return;
+                const firstPage = await pdfDoc.getPage(1);
+                const unscaled = firstPage.getViewport({ scale: 1 });
+                const availWidth = el.pdfViewerScroll.clientWidth - 40;
+                currentScale = Math.max(0.5, Math.min(2.5, +(availWidth / unscaled.width).toFixed(2)));
+                await renderAllPages();
+                runHighlightScan();
+            });
+
+            el.browsePdfBtn.addEventListener('click', e => {
+                e.stopPropagation();
+                el.pdfFileInput.click();
+            });
+            el.pdfDropzone.addEventListener('click', () => el.pdfFileInput.click());
+
+            el.pdfFileInput.addEventListener('change', e => {
+                const file = e.target.files?.[0];
+                if (file) handlePdfFile(file);
+                e.target.value = '';
+            });
+
+            ['dragenter', 'dragover'].forEach(evt => {
+                el.pdfDropzone.addEventListener(evt, e => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    el.pdfDropzone.classList.add('border-slate-700', 'bg-slate-100/80');
+                });
+            });
+
+            ['dragleave', 'drop'].forEach(evt => {
+                el.pdfDropzone.addEventListener(evt, e => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    el.pdfDropzone.classList.remove('border-slate-700', 'bg-slate-100/80');
+                });
+            });
+
+            el.pdfDropzone.addEventListener('drop', e => {
+                const file = e.dataTransfer?.files?.[0];
+                if (file) handlePdfFile(file);
+            });
+
+            window.addEventListener('storage', event => {
+                if (event.key !== STORAGE_KEY && event.key !== null) return;
+                loadError = false;
+                settings = loadSettings();
+                applyThemeAndSummary();
+                if (loadError) showToast('Could not load Import Word Finder settings. Check browser storage.');
+                if (pdfDoc && highlightsEnabled) runHighlightScan();
+            });
+            applyThemeAndSummary();
+            if (loadError) showToast('Could not load Import Word Finder settings. Check browser storage.');
+        })();
+    </script>
+</body>
+</html>

@@ -1,0 +1,1346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Smart Diff Checker</title>
+  <style>
+    :root {
+      --bg-color: #eef1f5;
+      --text-color: #1f2937;
+      --textarea-bg: #fff;
+      --label-color: #1e3a5f;
+      --border-color: #cbd5e1;
+      --diff-font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      --diff-text-size: 16px;
+      --diff-line-height: calc(var(--diff-text-size) * 1.5);
+      --diff-title-size: 24px;
+    }
+
+    body {
+      margin: 0;
+      font-family: var(--diff-font-family);
+      padding: 1rem 0 2rem;
+      background: var(--bg-color);
+      color: var(--text-color);
+    }
+
+    .settings-icon {
+      position: fixed;
+      top: 1rem;
+      right: 1rem;
+      padding: 4px;
+      background: white;
+      color: #1e3a5f;
+      border: 2px solid #1e3a5f;
+      border-radius: 50%;
+      width: 40px;
+      height: 40px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+    }
+    .settings-icon:hover { background: #f1f5f9; }
+    .settings-icon svg { width: 24px; height: 24px; }
+    .tool-title {
+      --tool-title-color: var(--label-color);
+      --tool-title-size: var(--diff-title-size);
+      --tool-title-font: var(--diff-font-family);
+      margin: 0 3rem 1rem;
+    }
+    .workspace-panel {
+      box-sizing: border-box;
+      margin: 0 auto;
+      padding: 1.5rem;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      background: var(--textarea-bg);
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
+    }
+    .diff-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 0.28fr); gap: 12px; margin: 0; align-items: start; }
+    .diff-layout.word-hidden { grid-template-columns: minmax(0, 1fr) 40px; }
+    .word-panel { position: relative; }
+    .word-collapse { position: absolute; top: 8px; right: 8px; z-index: 1; width: 28px; height: 28px; padding: 0; border-color: #cbd5e1; background: #f1f5f9; color: #1e3a5f; font-size: 1rem; font-weight: 700; line-height: 1; }
+    .word-collapse:hover { background: #e2e8f0; border-color: #a4b9cc; }
+    .word-panel.collapsed { padding: 8px 5px; }
+    .word-panel.collapsed > :not(.word-collapse) { display: none; }
+    .word-panel.collapsed .word-collapse { position: static; }
+    .diff-layout .workspace-panel { width: 100%; min-width: 0; }
+    .word-panel { min-width: 0; padding: 12px; border: 1px solid #dce3eb; border-radius: 9px; background: #fff; box-shadow: 0 1px 4px #0f172a14; }
+    .word-panel h2 { margin: 0 0 10px; color: #1e3a5f; text-align: center; font-size: 1.05rem; }
+    .word-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .word-actions button, .word-toggle { padding: 6px 8px; font-size: 0.8rem; }
+    .word-status { color: #52657a; font-size: 0.85rem; }
+    .word-status.error, .dialog-status.error { color: #b91c1c; }
+    .word-results { max-height: min(52vh, 560px); overflow: auto; }
+    .word-result { display: block; width: 100%; margin: 6px 0; padding: 8px; border: 1px solid #dce3eb; background: #fff; color: #1f2937; text-align: left; font-size: 0.85rem; }
+    .word-result strong { display: block; color: #1e3a5f; }
+    .word-result .word-detail { display: block; margin-top: 3px; overflow-wrap: anywhere; font-weight: 400; }
+    .word-result .swatch { display: inline-block; width: 12px; height: 12px; margin-right: 6px; border: 1px solid #0006; border-radius: 50%; vertical-align: middle; }
+    .word-toggle { margin: 0 0 10px; border-color: #cbd5e1; background: #f1f5f9; color: #1e3a5f; }
+    .word-toggle:hover { background: #e2e8f0; border-color: #a4b9cc; }
+    .word-settings .check-label { display: flex; align-items: center; gap: 6px; margin: 12px 0; }
+    .word-settings .check-label input { width: auto; }
+    .word-settings .group-card { margin: 10px 0; padding: 10px; border: 1px solid #cbd5e1; border-radius: 6px; }
+    .word-settings .group-card label { margin: 10px 0; }
+    .word-settings textarea { width: 100%; min-height: 70px; padding: 5px; border: 1px solid #aeb8c3; border-radius: 4px; resize: vertical; font: inherit; }
+    .word-settings .secondary { background: #f1f5f9; color: #1e3a5f; border-color: #cbd5e1; }
+    .dialog-status:empty { display: none; }
+    [hidden] { display: none !important; }
+    @media (max-width: 850px) {
+      .diff-layout { grid-template-columns: minmax(0, 1fr); }
+      .word-results { max-height: 200px; }
+    }
+
+    .settings-panel {
+      position: fixed;
+      top: 60px;
+      right: 1rem;
+      background: white;
+      border: 1px solid var(--border-color);
+      border-radius: 4px;
+      padding: 1rem;
+      border-radius: 10px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+      z-index: 1000;
+      display: none;
+      width: 220px;
+      box-sizing: border-box;
+      color: #1e293b;
+    }
+
+    .settings-panel button {
+      margin-top: 0.4rem;
+      width: 100%;
+      background: #f1f5f9;
+      color: #1e293b;
+      border: none;
+      padding: 0.5rem;
+      border-radius: 5px;
+      text-align: left;
+      font: 14px 'Segoe UI', sans-serif;
+      cursor: pointer;
+    }
+    .settings-panel button:hover { background: #e2e8f0; }
+    .settings-window {
+      box-sizing: border-box;
+      width: min(480px, calc(100% - 24px));
+      max-height: calc(100% - 24px);
+      padding: 22px;
+      border: 1px solid #b8c2ce;
+      border-radius: 8px;
+      color: #17212f;
+      background: #fff;
+      font: 14px 'Segoe UI', sans-serif;
+    }
+    .settings-window::backdrop { background: rgba(0, 0, 0, 0.4); }
+    .settings-window h2 { margin: 0 0 18px; font-size: 20px; }
+    .settings-window label { display: grid; gap: 5px; margin-top: 12px; font-weight: 600; }
+    .settings-window input, .settings-window select { width: 100%; box-sizing: border-box; font: inherit; }
+    .settings-window input[type="color"] { height: 34px; }
+    .settings-window select { min-height: 34px; }
+    .settings-window .settings-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+    .settings-window button { font: inherit; padding: 8px 12px; }
+    .settings-status { color: #b91c1c; font-size: 14px; }
+    .settings-status:empty { display: none; }
+
+    .textareas-container {
+      display: flex;
+      justify-content: space-between;
+      gap: 1%;
+      margin-bottom: 0.5rem;
+    }
+
+    .input-field {
+      position: relative;
+      width: 49%;
+      background: var(--textarea-bg);
+    }
+
+    .textareas-container textarea {
+      position: relative;
+      display: block;
+      box-sizing: border-box;
+      width: 100%;
+      height: 150px;
+      padding: 0.5rem 0.5rem 0.5rem 3.5rem;
+      background: transparent;
+      color: var(--text-color);
+      border: 1px solid var(--border-color);
+      resize: vertical;
+      font-size: var(--diff-text-size);
+      font-family: inherit;
+      line-height: var(--diff-line-height);
+    }
+
+    .input-decoration {
+      position: absolute;
+      top: 1px;
+      left: 1px;
+      overflow: hidden;
+      pointer-events: none;
+      font-size: var(--diff-text-size);
+      line-height: var(--diff-line-height);
+    }
+
+    .input-mirror {
+      padding: 0.5rem 0.5rem 0.5rem 3.5rem;
+    }
+
+    .input-line {
+      position: relative;
+      min-height: var(--diff-line-height);
+      box-shadow: inset 0 -1px #e8e8e8;
+    }
+
+    .input-line-text {
+      display: block;
+      visibility: hidden;
+      white-space: pre-wrap;
+      overflow-wrap: break-word;
+    }
+    .input-line-text mark { visibility: visible; color: transparent; background: var(--word-color); }
+    .input-line-text mark.active { outline: 2px solid #1e3a5f; outline-offset: -1px; }
+
+    .input-line-number {
+      position: absolute;
+      right: 100%;
+      width: 3rem;
+      padding-right: 0.5rem;
+      color: #777;
+      text-align: right;
+      user-select: none;
+    }
+
+    .labels-row {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 0.5rem;
+    }
+
+    .labels-row label {
+      color: var(--label-color);
+      font-weight: 700;
+      font-size: 1.2rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      border-bottom: 1px solid var(--border-color);
+      padding-bottom: 0.3rem;
+      margin-bottom: 0;
+      font-family: inherit;
+      box-sizing: border-box;
+      width: 50%;
+      text-align: center;
+    }
+
+    .diff-container {
+      font-size: var(--diff-text-size);
+      margin-top: 2rem;
+      max-height: 300px;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      border: 1px solid var(--border-color);
+      background: var(--textarea-bg);
+    }
+
+    .diff-row {
+      display: flex;
+      border-bottom: 1px solid #eee;
+    }
+
+    .cell {
+      box-sizing: border-box;
+      width: 50%;
+      min-width: 0;
+      min-height: 1.5em;
+    }
+
+    .cell + .cell {
+      border-left: 1px solid #ddd;
+    }
+
+    .result-line {
+      display: flex;
+      min-height: 1.5em;
+      box-shadow: inset 0 -1px #e8e8e8;
+      cursor: pointer;
+    }
+
+    .result-line:hover,
+    .result-line:focus-visible {
+      outline: 2px solid #177b6a;
+      outline-offset: -2px;
+    }
+
+    .result-line-number {
+      flex: 0 0 3rem;
+      padding: 0.25rem 0.5rem;
+      color: #777;
+      text-align: right;
+      user-select: none;
+    }
+
+    .result-line-text {
+      flex: 1;
+      min-width: 0;
+      padding: 0.25rem 0.5rem;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    .files-result .result-box-number {
+      align-self: flex-start;
+      margin: 0.25rem 0 0.25rem 0.25rem;
+      padding: 0.1rem 0.3rem;
+      border-radius: 3px;
+      background: #e2e8f0;
+      color: #334155;
+      font: bold 0.7rem 'Segoe UI', sans-serif;
+      white-space: nowrap;
+    }
+
+    .line-change .cell,
+    .cell.line-change {
+      background-color: #f6f7f7;
+    }
+
+    .cell.line-switched {
+      background-color: var(--switched-color);
+      box-shadow: inset 4px 0 rgba(0, 0, 0, 0.45);
+    }
+
+    .switched-detail {
+      display: inline-block;
+      padding: 0.2rem 0.4rem;
+      background-color: var(--switched-color);
+      color: #111;
+    }
+
+    .word-removed,
+    .word-change-original {
+      background-color: #f5d6d6;
+    }
+
+    .word-added,
+    .word-change-updated {
+      background-color: #d7f0e5;
+    }
+
+    .char-removed {
+      background-color: #ef9b9b;
+    }
+
+    .char-added {
+      background-color: #63d1a2;
+    }
+
+    .header-labels {
+      display: flex;
+      font-weight: 700;
+      color: var(--label-color);
+      font-size: 1.2rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      border-bottom: 1px solid var(--border-color);
+      padding-bottom: 0.3rem;
+      margin-top: 1rem;
+      font-family: inherit;
+    }
+
+    .header-labels div {
+      box-sizing: border-box;
+      width: 50%;
+      padding: 0.25rem 0.5rem;
+      text-align: center;
+    }
+
+    #summary {
+      margin-top: 2rem;
+      font-weight: bold;
+      color: var(--label-color);
+    }
+
+    .controls {
+      margin-top: 1rem;
+      display: flex;
+      gap: 1rem;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .section-hint {
+      margin: 0.5rem 0 0;
+      color: var(--text-color);
+      font-size: 0.9rem;
+    }
+
+    .controls label {
+      font-size: 1.1rem;
+      font-weight: 600;
+      color: var(--label-color);
+      font-family: inherit;
+    }
+
+    button {
+      font-size: 1.1rem;
+      padding: 0.45rem 1rem;
+      border-radius: 5px;
+      border: 1px solid #1e3a5f;
+      background-color: #1e3a5f;
+      color: white;
+      cursor: pointer;
+      font-family: inherit;
+      transition: background-color 0.3s ease;
+    }
+
+    button:hover {
+      background-color: #063060;
+      border-color: #063060;
+    }
+    body.files-result { padding: 0; background: #fff; }
+    .files-result > .settings-icon, .files-result > .settings-panel,
+    .files-result > .settings-window, .files-result > .tool-title,
+    .files-result .labels-row, .files-result .textareas-container,
+    .files-result .controls, .files-result #jumpStatus,
+    .files-result .word-panel, .files-result .word-toggle { display: none; }
+    .files-result .diff-layout { display: block; }
+    .files-result .workspace-panel { max-width: none; padding: 0; border: 0; box-shadow: none; }
+    .files-result .header-labels { margin-top: 0; }
+  </style>
+  <link rel="stylesheet" href="settings-interactions.css">
+  <script defer src="sanctions-data.js"></script>
+  <script defer src="hardcoded-word-groups.js"></script>
+  <script defer src="word-finder-search.js"></script>
+  <script defer src="export-word-settings.js"></script>
+  <script defer src="settings-interactions.js"></script>
+  <script defer src="smart-word-finder.js"></script>
+</head>
+<body>
+
+<!-- ⚙️ Settings Icon -->
+<button class="settings-icon" type="button" onclick="toggleSettings()" aria-label="Open Settings" title="Open Settings" aria-controls="settingsPanel" aria-expanded="false">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06-.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+</button>
+
+<!-- 🎨 Settings Panel -->
+<div class="settings-panel" id="settingsPanel" data-drag-window>
+  <div data-drag-handle style="font-weight:600; padding-bottom:0.5rem;">Settings</div>
+  <button type="button" data-open-settings="appearanceSettings">Appearance Settings</button>
+  <button type="button" data-open-settings="fontSettings">Font Settings</button>
+  <button type="button" class="open-word-settings">Word Finder Settings</button>
+  <button type="button" onclick="toggleSettings()">Close</button>
+  <p class="settings-status" role="status"></p>
+</div>
+
+<dialog class="settings-window" id="appearanceSettings" data-drag-window aria-labelledby="appearanceHeading">
+  <h2 id="appearanceHeading" data-drag-handle>Appearance Settings</h2>
+  <p>Changes are applied and saved automatically.</p>
+  <label for="bgColor">Background Color <input type="color" id="bgColor"></label>
+  <label for="textColor">Font Color <input type="color" id="textColor"></label>
+  <label for="textareaColor">Textarea Color <input type="color" id="textareaColor"></label>
+  <p class="settings-status" role="status"></p>
+  <div class="settings-actions">
+    <button type="button" data-reset-settings="appearance">Reset to Default</button>
+    <button type="button" data-close-settings>Close</button>
+  </div>
+</dialog>
+
+<dialog class="settings-window" id="fontSettings" data-drag-window aria-labelledby="fontHeading">
+  <h2 id="fontHeading" data-drag-handle>Font Settings</h2>
+  <p>Changes are applied and saved automatically.</p>
+  <label for="diffFont">Font Family
+    <select id="diffFont">
+      <option value="'Segoe UI', Tahoma, Geneva, Verdana, sans-serif">Segoe UI</option>
+      <option value="Arial, Helvetica, sans-serif">Arial</option>
+      <option value="Verdana, sans-serif">Verdana</option>
+      <option value="Georgia, serif">Georgia</option>
+      <option value="'Courier New', monospace">Courier New</option>
+    </select>
+  </label>
+  <label for="diffTextSize">Text Size (<output id="diffTextSizeValue">16px</output>)
+    <input type="range" id="diffTextSize" min="12" max="28" value="16">
+  </label>
+  <label for="diffTitleSize">Title Size (<output id="diffTitleSizeValue">24px</output>)
+    <input type="range" id="diffTitleSize" min="16" max="40" value="24">
+  </label>
+  <p class="settings-status" role="status"></p>
+  <div class="settings-actions">
+    <button type="button" data-reset-settings="font">Reset to Default</button>
+    <button type="button" data-close-settings>Close</button>
+  </div>
+</dialog>
+
+<dialog class="settings-window word-settings" id="wordDialog" data-drag-window aria-labelledby="wordHeading">
+  <form id="wordForm">
+    <h2 id="wordHeading" data-drag-handle>Word Finder Settings</h2>
+    <p>These groups and the whole-word setting are shared by Export Diffchecker and Files Diffchecker.</p>
+    <label class="check-label"><input type="checkbox" id="wholeWord"> Match whole words only</label>
+    <div id="wordGroups"></div>
+    <button type="button" id="addWordGroup" class="secondary">Add Color Group</button>
+    <button type="button" id="hardcodedGroupsButton" class="secondary">Hardcoded Group</button>
+    <p class="dialog-status" role="status"></p>
+    <div class="settings-actions"><button type="submit">Save Settings</button><button type="button" data-close-settings>Cancel</button></div>
+  </form>
+</dialog>
+
+<h2 class="tool-title">Smart Diff Checker</h2>
+
+<div class="diff-layout">
+<section class="workspace-panel">
+<div class="labels-row">
+  <label for="original">Original Text</label>
+  <label for="changed">Changed Text</label>
+</div>
+
+<div class="textareas-container">
+  <div class="input-field">
+    <div class="input-decoration" aria-hidden="true"><div class="input-mirror"></div></div>
+    <textarea id="original" placeholder="Original Text"></textarea>
+  </div>
+  <div class="input-field">
+    <div class="input-decoration" aria-hidden="true"><div class="input-mirror"></div></div>
+    <textarea id="changed" placeholder="Changed Text"></textarea>
+  </div>
+</div>
+
+<div class="controls">
+  <button onclick="compare()">Compare</button>
+  <button onclick="clearTextAreas()">Clear All</button>
+</div>
+
+<div class="header-labels">
+  <div>Original Result</div>
+  <div>Changed Result</div>
+</div>
+
+<p id="jumpStatus" class="section-hint" role="status"></p>
+<div class="diff-container" id="diffOutput" role="region" aria-label="Comparison results" tabindex="0"></div>
+<div id="summary">Discrepancies found:</div>
+</section>
+<aside class="word-panel" id="wordPanel">
+  <button type="button" id="toggleWordPanel" class="word-collapse" aria-expanded="true" aria-controls="wordPanel" aria-label="Hide Word Finder" title="Hide Word Finder">&gt;</button>
+  <h2>Word Finder</h2>
+  <div class="word-actions"><button type="button" id="findWords">Find</button><button type="button" class="open-word-settings">Word Finder Settings</button></div>
+  <p class="word-status" id="wordStatus" role="status"></p>
+  <div class="word-results" id="wordResults"></div>
+</aside>
+</div>
+
+<script>
+const filesResultMode = window.parent !== window && new URLSearchParams(location.search).has('files-result');
+if (filesResultMode) document.body.classList.add('files-result');
+
+function toggleSettings() {
+  const panel = document.getElementById('settingsPanel');
+  panel.style.display = panel.style.display === 'block' ? 'none' : 'block';
+  document.querySelector('.settings-icon').setAttribute('aria-expanded', panel.style.display === 'block');
+}
+
+function openToolSettings() {
+  document.getElementById('settingsPanel').style.display = 'block';
+  document.querySelector('.settings-icon').setAttribute('aria-expanded', 'true');
+}
+
+window.addEventListener('message', (event) => {
+  if (event.source === window.parent &&
+      event.data &&
+      event.data.type === 'multi-tool-open-settings') {
+    openToolSettings();
+  }
+});
+
+const diffSettingsKey = 'smartDiffCheckerSettings';
+const diffSettingsDefaults = {
+  bgColor: '#eef1f5',
+  textColor: '#1f2937',
+  textareaColor: '#ffffff',
+  diffFont: "'Segoe UI', Tahoma, Geneva, Verdana, sans-serif",
+  diffTextSize: 16,
+  diffTitleSize: 24
+};
+const diffSettingsProperties = {
+  bgColor: '--bg-color',
+  textColor: '--text-color',
+  textareaColor: '--textarea-bg',
+  diffFont: '--diff-font-family',
+  diffTextSize: '--diff-text-size',
+  diffTitleSize: '--diff-title-size'
+};
+const diffSettingSections = {
+  appearance: ['bgColor', 'textColor', 'textareaColor'],
+  font: ['diffFont', 'diffTextSize', 'diffTitleSize']
+};
+let diffSettings = { ...diffSettingsDefaults };
+
+function showSettingsStatus(message) {
+  document.querySelectorAll('.settings-status').forEach(element => { element.textContent = message; });
+}
+
+function applyDiffSettings() {
+  for (const [key, property] of Object.entries(diffSettingsProperties)) {
+    const value = diffSettings[key];
+    document.documentElement.style.setProperty(property, key.endsWith('Size') ? `${value}px` : value);
+    document.getElementById(key).value = value;
+  }
+  document.getElementById('diffTextSizeValue').value = `${diffSettings.diffTextSize}px`;
+  document.getElementById('diffTitleSizeValue').value = `${diffSettings.diffTitleSize}px`;
+  document.querySelectorAll('.textareas-container textarea').forEach(updateInputLines);
+}
+
+function saveDiffSettings() {
+  try {
+    localStorage.setItem(diffSettingsKey, JSON.stringify(diffSettings));
+    showSettingsStatus('');
+  } catch (error) {
+    console.error('Could not save Smart Diff Checker settings:', error);
+    showSettingsStatus('Settings could not be saved in this browser.');
+  }
+}
+
+try {
+  const saved = localStorage.getItem(diffSettingsKey);
+  if (saved) {
+    const values = JSON.parse(saved);
+    const fonts = Array.from(document.getElementById('diffFont').options, option => option.value);
+    if (!values || !['bgColor', 'textColor', 'textareaColor'].every(key => /^#[0-9a-f]{6}$/i.test(values[key])) ||
+        !fonts.includes(values.diffFont) || !Number.isInteger(values.diffTextSize) || values.diffTextSize < 12 ||
+        values.diffTextSize > 28 || !Number.isInteger(values.diffTitleSize) || values.diffTitleSize < 16 || values.diffTitleSize > 40) {
+      throw new Error('Invalid saved settings');
+    }
+    diffSettings = { ...diffSettingsDefaults, ...values };
+  }
+} catch (error) {
+  console.error('Could not load Smart Diff Checker settings:', error);
+  showSettingsStatus('Saved settings could not be loaded. Defaults are being used.');
+}
+applyDiffSettings();
+
+Object.keys(diffSettingsProperties).forEach(key => {
+  document.getElementById(key).addEventListener('input', event => {
+    diffSettings[key] = key.endsWith('Size') ? Number(event.target.value) : event.target.value;
+    applyDiffSettings();
+    saveDiffSettings();
+  });
+});
+document.querySelectorAll('[data-open-settings]').forEach(button => {
+  button.addEventListener('click', () => document.getElementById(button.dataset.openSettings).showModal());
+});
+document.querySelectorAll('[data-close-settings]').forEach(button => {
+  button.addEventListener('click', () => button.closest('dialog').close());
+});
+document.querySelectorAll('[data-reset-settings]').forEach(button => {
+  button.addEventListener('click', () => {
+    diffSettingSections[button.dataset.resetSettings].forEach(key => { diffSettings[key] = diffSettingsDefaults[key]; });
+    applyDiffSettings();
+    saveDiffSettings();
+  });
+});
+
+function updateInputLines(textarea) {
+  const decoration = textarea.parentElement.querySelector('.input-decoration');
+  const mirror = decoration.querySelector('.input-mirror');
+  const lines = textarea.value.split('\n');
+  const fragment = document.createDocumentFragment();
+
+  lines.forEach((line, index) => {
+    const row = document.createElement('div');
+    row.className = 'input-line';
+    const number = document.createElement('span');
+    number.className = 'input-line-number';
+    number.textContent = index + 1;
+    const text = document.createElement('span');
+    text.className = 'input-line-text';
+    if (window.renderDiffInputText && line) text.appendChild(window.renderDiffInputText(textarea, index, line));
+    else text.textContent = line || '\u00a0';
+    row.append(number, text);
+    fragment.appendChild(row);
+  });
+  mirror.replaceChildren(fragment);
+  decoration.style.width = `${textarea.clientWidth}px`;
+  decoration.style.height = `${textarea.clientHeight}px`;
+  mirror.style.transform = `translate(${-textarea.scrollLeft}px, ${-textarea.scrollTop}px)`;
+}
+
+const previousInputValues = { original: '', changed: '' };
+const staleLineNumbers = { original: false, changed: false };
+const jumpStatus = document.getElementById('jumpStatus');
+
+function lineBreaksChanged(before, after) {
+  let start = 0;
+  while (start < before.length && start < after.length && before[start] === after[start]) start++;
+  let beforeEnd = before.length;
+  let afterEnd = after.length;
+  while (beforeEnd > start && afterEnd > start &&
+         before[beforeEnd - 1] === after[afterEnd - 1]) {
+    beforeEnd--;
+    afterEnd--;
+  }
+  return before.slice(start, beforeEnd).includes('\n') ||
+    after.slice(start, afterEnd).includes('\n');
+}
+
+document.querySelectorAll('.textareas-container textarea').forEach(textarea => {
+  previousInputValues[textarea.id] = textarea.value;
+  textarea.addEventListener('input', () => {
+    if (lineBreaksChanged(previousInputValues[textarea.id], textarea.value)) {
+      staleLineNumbers[textarea.id] = true;
+      if (document.querySelector('#diffOutput .result-line')) {
+        jumpStatus.textContent = 'Line breaks changed. Compare again before using the affected result links.';
+      }
+    }
+    previousInputValues[textarea.id] = textarea.value;
+    updateInputLines(textarea);
+  });
+  textarea.addEventListener('scroll', () => {
+    textarea.parentElement.querySelector('.input-mirror').style.transform =
+      `translate(${-textarea.scrollLeft}px, ${-textarea.scrollTop}px)`;
+  });
+  new ResizeObserver(() => updateInputLines(textarea)).observe(textarea);
+  updateInputLines(textarea);
+});
+
+  // ✅ Clear All functionality
+  function clearTextAreas() {
+    document.getElementById('original').value = '';
+    document.getElementById('changed').value = '';
+    previousInputValues.original = '';
+    previousInputValues.changed = '';
+    staleLineNumbers.original = false;
+    staleLineNumbers.changed = false;
+    jumpStatus.textContent = '';
+    document.querySelectorAll('.textareas-container textarea').forEach(updateInputLines);
+    document.getElementById('diffOutput').innerHTML = '';
+    document.getElementById('summary').innerHTML = 'Discrepancies found:';
+    if (window.refreshDiffWordFinder) window.refreshDiffWordFinder();
+  }
+
+function escape(str) {
+  return (str || '').replace(/[&<>"]/g, m => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'
+  })[m]);
+}
+
+function tokenize(text) {
+  return text.match(/\s+|[^\s]+/g) || [];
+}
+
+function isWhitespace(token) {
+  return /^\s+$/.test(token);
+}
+
+function normalizedToken(token) {
+  return isWhitespace(token) ? ' ' : token;
+}
+
+function charDiff(original, changed) {
+  const dp = Array.from({ length: original.length + 1 }, () =>
+    Array(changed.length + 1).fill(0));
+
+  for (let i = 0; i <= original.length; i++) dp[i][0] = i;
+  for (let j = 0; j <= changed.length; j++) dp[0][j] = j;
+  for (let i = 1; i <= original.length; i++) {
+    for (let j = 1; j <= changed.length; j++) {
+      dp[i][j] = original[i - 1] === changed[j - 1]
+        ? dp[i - 1][j - 1]
+        : 1 + Math.min(dp[i - 1][j], dp[i][j - 1], dp[i - 1][j - 1]);
+    }
+  }
+
+  let i = original.length, j = changed.length;
+  let left = '', right = '';
+  while (i > 0 || j > 0) {
+    if (i > 0 && j > 0 && original[i - 1] === changed[j - 1]) {
+      left = escape(original[i - 1]) + left;
+      right = escape(changed[j - 1]) + right;
+      i--; j--;
+    } else if (j > 0 && (i === 0 || dp[i][j - 1] <= dp[i - 1][j])) {
+      right = `<span class="char-added">${escape(changed[j - 1])}</span>` + right;
+      j--;
+    } else {
+      left = `<span class="char-removed">${escape(original[i - 1])}</span>` + left;
+      i--;
+    }
+  }
+  return [left, right];
+}
+
+function renderEditBlock(block, details) {
+  const removed = block.filter(operation => operation.type === 'remove').map(operation => operation.value);
+  const added = block.filter(operation => operation.type === 'add').map(operation => operation.value);
+  const removedWords = removed.filter(token => !isWhitespace(token));
+  const addedWords = added.filter(token => !isWhitespace(token));
+  const pairedCount = Math.min(removedWords.length, addedWords.length);
+  const characterDiffs = [];
+
+  for (let i = 0; i < pairedCount; i++) {
+    characterDiffs.push(charDiff(removedWords[i], addedWords[i]));
+    details.push(`Changed '${removedWords[i]}' to '${addedWords[i]}'`);
+  }
+
+  function renderSide(tokens, isOriginal) {
+    let wordIndex = 0;
+    return tokens.map(token => {
+      if (isWhitespace(token)) return escape(token);
+
+      const currentIndex = wordIndex++;
+      if (currentIndex < pairedCount) {
+        const content = characterDiffs[currentIndex][isOriginal ? 0 : 1];
+        const className = isOriginal ? 'word-change-original' : 'word-change-updated';
+        return `<span class="${className}">${content}</span>`;
+      }
+
+      if (isOriginal) {
+        details.push(`Missing '${token}'`);
+        return `<span class="word-removed">${escape(token)}</span>`;
+      }
+      details.push(`Added '${token}'`);
+      return `<span class="word-added">${escape(token)}</span>`;
+    }).join('');
+  }
+
+  return [
+    renderSide(removed, true),
+    renderSide(added, false)
+  ];
+}
+
+function diffText(original, changed) {
+  const originalTokens = tokenize(original);
+  const changedTokens = tokenize(changed);
+  const dp = Array.from({ length: originalTokens.length + 1 }, () =>
+    Array(changedTokens.length + 1).fill(0));
+
+  for (let i = originalTokens.length - 1; i >= 0; i--) {
+    for (let j = changedTokens.length - 1; j >= 0; j--) {
+      dp[i][j] = normalizedToken(originalTokens[i]) === normalizedToken(changedTokens[j])
+        ? 1 + dp[i + 1][j + 1]
+        : Math.max(dp[i + 1][j], dp[i][j + 1]);
+    }
+  }
+
+  const operations = [];
+  let i = 0, j = 0;
+  while (i < originalTokens.length || j < changedTokens.length) {
+    if (i < originalTokens.length && j < changedTokens.length &&
+        normalizedToken(originalTokens[i]) === normalizedToken(changedTokens[j])) {
+      operations.push({ type: 'equal', original: originalTokens[i], changed: changedTokens[j] });
+      i++; j++;
+    } else if (j < changedTokens.length &&
+        (i === originalTokens.length || dp[i][j + 1] >= dp[i + 1][j])) {
+      operations.push({ type: 'add', value: changedTokens[j++] });
+    } else {
+      operations.push({ type: 'remove', value: originalTokens[i++] });
+    }
+  }
+
+  let left = '', right = '';
+  let details = [];
+  let editBlock = [];
+  function flushEditBlock() {
+    if (!editBlock.length) return;
+    const [removed, added] = renderEditBlock(editBlock, details);
+    left += removed;
+    right += added;
+    editBlock = [];
+  }
+
+  operations.forEach(operation => {
+    if (operation.type === 'equal') {
+      flushEditBlock();
+      left += escape(operation.original);
+      right += escape(operation.changed);
+    } else {
+      editBlock.push(operation);
+    }
+  });
+  flushEditBlock();
+
+  return { left, right, details };
+}
+
+function similarity(a, b) {
+  if (a === b) return 1;
+  if (!a || !b) return 0;
+
+  let shorter = a, longer = b;
+  if (shorter.length > longer.length) [shorter, longer] = [longer, shorter];
+  let previous = Array.from({ length: shorter.length + 1 }, (_, index) => index);
+
+  for (let i = 1; i <= longer.length; i++) {
+    const current = [i];
+    for (let j = 1; j <= shorter.length; j++) {
+      current[j] = longer[i - 1] === shorter[j - 1]
+        ? previous[j - 1]
+        : 1 + Math.min(previous[j], current[j - 1], previous[j - 1]);
+    }
+    previous = current;
+  }
+  return 1 - previous[shorter.length] / longer.length;
+}
+
+function alignSwitchedLines(original, changed, colorOffset = 0) {
+  const changedPositions = new Map();
+  changed.forEach((line, index) => {
+    if (!changedPositions.has(line)) changedPositions.set(line, []);
+    changedPositions.get(line).push(index);
+  });
+
+  const positions = original.map(() => null);
+  const usedChanged = new Set();
+  original.forEach((line, index) => {
+    const matches = changedPositions.get(line);
+    if (matches && matches.length) {
+      positions[index] = matches.shift();
+      usedChanged.add(positions[index]);
+    }
+  });
+
+  // Match edited lines only when each is the other's unambiguous closest match.
+  while (true) {
+    const candidates = [];
+    for (let i = 0; i < original.length; i++) {
+      if (positions[i] !== null || !original[i].trim()) continue;
+      for (let j = 0; j < changed.length; j++) {
+        if (usedChanged.has(j) || !changed[j].trim()) continue;
+        const score = similarity(original[i].toLowerCase(), changed[j].toLowerCase());
+        if (score >= 0.5) candidates.push({ i, j, score });
+      }
+    }
+    candidates.sort((a, b) => b.score - a.score);
+    const match = candidates.find(candidate =>
+      !candidates.some(other =>
+        other !== candidate &&
+        (other.i === candidate.i || other.j === candidate.j) &&
+        other.score >= candidate.score
+      )
+    );
+    if (!match) break;
+    positions[match.i] = match.j;
+    usedChanged.add(match.j);
+  }
+
+  const switchedIndexes = new Set();
+  for (let i = 0; i < positions.length; i++) {
+    if (positions[i] === null) continue;
+    for (let j = i + 1; j < positions.length; j++) {
+      if (positions[j] !== null && positions[i] > positions[j]) {
+        switchedIndexes.add(i);
+        switchedIndexes.add(j);
+      }
+    }
+  }
+  if (!switchedIndexes.size) return null;
+
+  const switchedLines = [...switchedIndexes].sort((a, b) => a - b);
+  const colors = new Map(switchedLines.map((index, colorIndex) => [
+    index, `hsl(${Math.round((52 + (colorOffset + colorIndex) * 137.508) % 360)}, 75%, 82%)`
+  ]));
+  return { positions, switchedIndexes, colors };
+}
+
+function alignLines(original, changed) {
+  const gapCost = 0.72;
+  const maxGroupSize = 3;
+  const costs = Array.from({ length: original.length + 1 }, () =>
+    Array(changed.length + 1).fill(Infinity));
+  const moves = Array.from({ length: original.length + 1 }, () =>
+    Array(changed.length + 1).fill(null));
+  costs[original.length][changed.length] = 0;
+
+  for (let i = original.length; i >= 0; i--) {
+    for (let j = changed.length; j >= 0; j--) {
+      if (i === original.length && j === changed.length) continue;
+
+      if (i < original.length) {
+        costs[i][j] = gapCost + costs[i + 1][j];
+        moves[i][j] = { originalCount: 1, changedCount: 0 };
+      }
+      if (j < changed.length && gapCost + costs[i][j + 1] < costs[i][j]) {
+        costs[i][j] = gapCost + costs[i][j + 1];
+        moves[i][j] = { originalCount: 0, changedCount: 1 };
+      }
+
+      for (let originalCount = 1;
+        originalCount <= maxGroupSize && i + originalCount <= original.length;
+        originalCount++) {
+        for (let changedCount = 1;
+          changedCount <= maxGroupSize && j + changedCount <= changed.length;
+          changedCount++) {
+          const originalText = original.slice(i, i + originalCount).join('\n');
+          const changedText = changed.slice(j, j + changedCount).join('\n');
+          const normalizedOriginal = originalText.replace(/\s+/g, ' ').trim().toLowerCase();
+          const normalizedChanged = changedText.replace(/\s+/g, ' ').trim().toLowerCase();
+          const score = similarity(normalizedOriginal, normalizedChanged);
+          if ((originalCount > 1 || changedCount > 1) && score < 0.35) continue;
+
+          const groupPenalty = 0.04 * (originalCount + changedCount - 2);
+          const candidate = 1 - score + groupPenalty + costs[i + originalCount][j + changedCount];
+          if (candidate < costs[i][j]) {
+            costs[i][j] = candidate;
+            moves[i][j] = { originalCount, changedCount };
+          }
+        }
+      }
+    }
+  }
+
+  const aligned = [];
+  let i = 0, j = 0;
+  while (i < original.length || j < changed.length) {
+    const move = moves[i][j];
+    const originalText = move.originalCount
+      ? original.slice(i, i + move.originalCount).join('\n')
+      : null;
+    const changedText = move.changedCount
+      ? changed.slice(j, j + move.changedCount).join('\n')
+      : null;
+    aligned.push([originalText, changedText]);
+    i += move.originalCount;
+    j += move.changedCount;
+  }
+  return aligned;
+}
+
+function renderOneSided(text, isOriginal, details) {
+  return tokenize(text).map(token => {
+    if (isWhitespace(token)) return escape(token);
+    if (isOriginal) {
+      details.push(`Missing '${token}'`);
+      return `<span class="word-removed">${escape(token)}</span>`;
+    }
+    details.push(`Added '${token}'`);
+    return `<span class="word-added">${escape(token)}</span>`;
+  }).join('');
+}
+
+function renderSwitchedLines(original, changed, alignment, output, originalOffset, changedOffset) {
+  const originalHtml = new Array(original.length);
+  const changedHtml = new Array(changed.length);
+  const originalColors = new Map();
+  const changedColors = new Map();
+  const originalChanges = new Set();
+  const changedChanges = new Set();
+  const details = [];
+  const matchedChanged = new Set();
+
+  original.forEach((line, index) => {
+    const changedIndex = alignment.positions[index];
+    if (changedIndex === null) {
+      const lineDetails = [];
+      originalHtml[index] = renderOneSided(line, true, lineDetails);
+      details.push(...lineDetails.map(text => ({ text })));
+      return;
+    }
+
+    matchedChanged.add(changedIndex);
+    const result = diffText(line, changed[changedIndex]);
+    originalHtml[index] = result.left;
+    changedHtml[changedIndex] = result.right;
+    if (alignment.switchedIndexes.has(index)) {
+      const color = alignment.colors.get(index);
+      originalColors.set(index, color);
+      changedColors.set(changedIndex, color);
+      const updatedLine = line === changed[changedIndex]
+        ? ''
+        : `; Changed text: "${changed[changedIndex]}"`;
+      const changes = result.details.length ? `; ${result.details.join('; ')}` : '';
+      details.push({
+        text: `Switched line: "${line}" (Original line ${originalOffset + index + 1}, Changed line ${changedOffset + changedIndex + 1})${updatedLine}${changes}`,
+        color
+      });
+    } else {
+      if (line !== changed[changedIndex]) {
+        originalChanges.add(index);
+        changedChanges.add(changedIndex);
+      }
+      details.push(...result.details.map(text => ({ text })));
+    }
+  });
+
+  changed.forEach((line, index) => {
+    if (matchedChanged.has(index)) return;
+    const lineDetails = [];
+    changedHtml[index] = renderOneSided(line, false, lineDetails);
+    details.push(...lineDetails.map(text => ({ text })));
+  });
+
+  for (let index = 0; index < Math.max(original.length, changed.length); index++) {
+    const row = document.createElement('div');
+    row.className = 'diff-row';
+    [originalHtml[index], changedHtml[index]].forEach((html, side) => {
+      const cell = document.createElement('div');
+      cell.className = 'cell';
+      cell.innerHTML = html || '';
+      cell.dataset.hasLine = String(index < (side === 0 ? original.length : changed.length));
+      const color = side === 0 ? originalColors.get(index) : changedColors.get(index);
+      if (color) {
+        cell.classList.add('line-switched');
+        cell.style.setProperty('--switched-color', color);
+      } else if (side === 0 ? originalChanges.has(index) : changedChanges.has(index)) {
+        cell.classList.add('line-change');
+      }
+      row.appendChild(cell);
+    });
+    output.appendChild(row);
+  }
+  return details;
+}
+
+function numberResultLines(output) {
+  const nextNumbers = [1, 1];
+  output.querySelectorAll('.diff-row').forEach(row => {
+    [...row.children].forEach((cell, side) => {
+      if (cell.dataset.hasLine !== 'true') return;
+      const lines = cell.innerHTML.split('\n');
+      cell.replaceChildren();
+      lines.forEach(line => {
+        const resultLine = document.createElement('div');
+        resultLine.className = 'result-line';
+        const inputId = side === 0 ? 'original' : 'changed';
+        const lineNumber = nextNumbers[side]++;
+        resultLine.dataset.inputId = inputId;
+        resultLine.dataset.lineNumber = lineNumber;
+        resultLine.setAttribute('role', 'button');
+        resultLine.setAttribute('tabindex', '0');
+        resultLine.title = `Go to ${side === 0 ? 'Original' : 'Changed'} Text, line ${lineNumber}`;
+        const number = document.createElement('span');
+        number.className = 'result-line-number';
+        number.setAttribute('aria-hidden', 'true');
+        number.textContent = lineNumber;
+        const text = document.createElement('span');
+        text.className = 'result-line-text';
+        text.innerHTML = line;
+        resultLine.setAttribute('aria-label', `${side === 0 ? 'Original' : 'Changed'} result, line ${lineNumber}: ${text.textContent}. ${filesResultMode ? 'Show in file.' : 'Activate to edit.'}`);
+        resultLine.append(number, text);
+        cell.appendChild(resultLine);
+      });
+    });
+  });
+}
+
+function goToResultLine(resultLine) {
+  const inputId = resultLine.dataset.inputId;
+  if (filesResultMode) {
+    window.parent.postMessage({
+      type: 'files-diff-focus-line',
+      side: inputId,
+      lineNumber: Number(resultLine.dataset.lineNumber)
+    }, '*');
+    return;
+  }
+  if (staleLineNumbers[inputId]) {
+    jumpStatus.textContent = 'Line breaks changed in this text box. Compare again to update the result links.';
+    return;
+  }
+
+  const textarea = document.getElementById(inputId);
+  const lineIndex = Number(resultLine.dataset.lineNumber) - 1;
+  const lines = textarea.value.split('\n');
+  const position = lines.slice(0, lineIndex).reduce((total, line) => total + line.length + 1, 0);
+  const mirror = textarea.parentElement.querySelector('.input-mirror');
+  const mirrorLine = mirror.children[lineIndex];
+  if (!mirrorLine) {
+    jumpStatus.textContent = 'The selected line is no longer available. Compare again to update the result links.';
+    return;
+  }
+
+  textarea.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  textarea.focus({ preventScroll: true });
+  textarea.setSelectionRange(position, position);
+  textarea.scrollTop = mirrorLine.getBoundingClientRect().top -
+    mirror.getBoundingClientRect().top - textarea.clientHeight / 2 + mirrorLine.offsetHeight / 2;
+  if (!staleLineNumbers.original && !staleLineNumbers.changed) {
+    jumpStatus.textContent = '';
+  }
+}
+
+document.getElementById('diffOutput').addEventListener('click', event => {
+  const resultLine = event.target.closest('.result-line');
+  if (resultLine) goToResultLine(resultLine);
+});
+
+document.getElementById('diffOutput').addEventListener('keydown', event => {
+  if ((event.key === 'Enter' || event.key === ' ') &&
+      event.target.classList.contains('result-line')) {
+    event.preventDefault();
+    goToResultLine(event.target);
+  }
+});
+
+function renderSummary(summary, details) {
+  summary.replaceChildren();
+  const heading = document.createElement('strong');
+  heading.textContent = 'Discrepancies found:';
+  summary.append(heading, document.createElement('br'));
+
+  if (!details.length) {
+    summary.appendChild(document.createTextNode('None'));
+    return;
+  }
+
+  const list = document.createElement('ul');
+  details.forEach(detail => {
+    const item = document.createElement('li');
+    const text = document.createElement('span');
+    text.textContent = detail.text;
+    if (detail.color) {
+      text.className = 'switched-detail';
+      text.style.setProperty('--switched-color', detail.color);
+    }
+    item.appendChild(text);
+    list.appendChild(item);
+  });
+  summary.appendChild(list);
+}
+
+function splitSections(lines) {
+  const sections = [];
+  const gaps = [[]];
+  lines.forEach((line, index) => {
+    if (!line.trim()) {
+      gaps[gaps.length - 1].push(line);
+    } else {
+      if (index === 0 || !lines[index - 1].trim()) {
+        sections.push({ lines: [], offset: index });
+        gaps.push([]);
+      }
+      sections[sections.length - 1].lines.push(line);
+    }
+  });
+  return { sections, gaps };
+}
+
+function renderAlignedLines(original, changed, output) {
+  const allDetails = [];
+  alignLines(original, changed).forEach(([originalText, changedText]) => {
+    const row = document.createElement('div');
+    row.className = 'diff-row';
+    const originalCell = document.createElement('div');
+    const changedCell = document.createElement('div');
+    originalCell.className = 'cell';
+    changedCell.className = 'cell';
+    originalCell.dataset.hasLine = String(originalText !== null);
+    changedCell.dataset.hasLine = String(changedText !== null);
+
+    if (originalText !== changedText) {
+      row.classList.add('line-change');
+    }
+
+    if (originalText === null) {
+      changedCell.innerHTML = renderOneSided(changedText, false, allDetails);
+    } else if (changedText === null) {
+      originalCell.innerHTML = renderOneSided(originalText, true, allDetails);
+    } else {
+      const result = diffText(originalText, changedText);
+      originalCell.innerHTML = result.left;
+      changedCell.innerHTML = result.right;
+      allDetails.push(...result.details);
+    }
+
+    row.appendChild(originalCell);
+    row.appendChild(changedCell);
+    output.appendChild(row);
+  });
+  return allDetails.map(text => ({ text }));
+}
+
+function compare() {
+  const original = document.getElementById('original').value.split(/\r?\n/);
+  const changed = document.getElementById('changed').value.split(/\r?\n/);
+  const originalParts = splitSections(original);
+  const changedParts = splitSections(changed);
+  const output = document.getElementById('diffOutput');
+  const summary = document.getElementById('summary');
+  output.innerHTML = '';
+  previousInputValues.original = document.getElementById('original').value;
+  previousInputValues.changed = document.getElementById('changed').value;
+  staleLineNumbers.original = false;
+  staleLineNumbers.changed = false;
+  jumpStatus.textContent = '';
+
+  if (originalParts.sections.length !== changedParts.sections.length) {
+    if (originalParts.sections.length <= 1 && changedParts.sections.length <= 1) {
+      const details = renderAlignedLines(original, changed, output);
+      numberResultLines(output);
+      renderSummary(summary, details);
+      return;
+    }
+    renderSummary(summary, [{
+      text: `Cannot compare sections: Original has ${originalParts.sections.length}, Changed has ${changedParts.sections.length}. Check blank lines and ensure corresponding sections are present on both sides.`
+    }]);
+    return;
+  }
+
+  const allDetails = [];
+  let colorOffset = 0;
+  for (let index = 0; index < originalParts.sections.length; index++) {
+    allDetails.push(...renderAlignedLines(originalParts.gaps[index], changedParts.gaps[index], output));
+    const originalSection = originalParts.sections[index];
+    const changedSection = changedParts.sections[index];
+    const switched = alignSwitchedLines(originalSection.lines, changedSection.lines, colorOffset);
+    if (switched) {
+      allDetails.push(...renderSwitchedLines(
+        originalSection.lines, changedSection.lines, switched, output,
+        originalSection.offset, changedSection.offset
+      ));
+      colorOffset += switched.switchedIndexes.size;
+    } else {
+      allDetails.push(...renderAlignedLines(originalSection.lines, changedSection.lines, output));
+    }
+  }
+  allDetails.push(...renderAlignedLines(
+    originalParts.gaps[originalParts.sections.length],
+    changedParts.gaps[changedParts.sections.length],
+    output
+  ));
+  numberResultLines(output);
+  renderSummary(summary, allDetails);
+}
+
+function toggleDarkMode() {
+  document.body.classList.toggle('dark');
+}
+
+if (filesResultMode) {
+  window.addEventListener('message', event => {
+    if (event.source !== window.parent || !event.data || event.data.type !== 'files-diff-compare' ||
+        typeof event.data.original !== 'string' || typeof event.data.changed !== 'string') return;
+    document.getElementById('original').value = event.data.original;
+    document.getElementById('changed').value = event.data.changed;
+    compare();
+    const boxNumbers = event.data.boxNumbers;
+    if (boxNumbers && Array.isArray(boxNumbers.original) && Array.isArray(boxNumbers.changed)) {
+      document.querySelectorAll('#diffOutput .result-line').forEach(line => {
+        const number = boxNumbers[line.dataset.inputId][Number(line.dataset.lineNumber) - 1];
+        if (typeof number !== 'string') return;
+        const badge = document.createElement('span');
+        badge.className = 'result-box-number';
+        badge.textContent = `Box ${number}`;
+        line.insertBefore(badge, line.querySelector('.result-line-text'));
+      });
+    }
+    window.parent.postMessage({
+      type: 'files-diff-result-report',
+      visual: {
+        css: document.querySelector('head style').textContent,
+        rootStyle: document.documentElement.style.cssText,
+        bodyFont: getComputedStyle(document.body).fontFamily,
+        bodyColor: getComputedStyle(document.body).color,
+        html: ['.header-labels', '#diffOutput', '#summary']
+          .map(selector => new XMLSerializer().serializeToString(document.querySelector(selector))).join('')
+      }
+    }, '*');
+  });
+  const reportHeight = () => window.parent.postMessage({
+    type: 'files-diff-result-height',
+    height: document.body.scrollHeight
+  }, '*');
+  new ResizeObserver(reportHeight).observe(document.querySelector('.workspace-panel'));
+}
+
+</script>
+
+</body>
+</html>

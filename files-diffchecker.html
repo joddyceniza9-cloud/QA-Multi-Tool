@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Files Diffchecker</title>
+  <link rel="stylesheet" href="files-diffchecker.css">
+  <link rel="stylesheet" href="settings-interactions.css">
+  <script defer src="pdf.min.js"></script>
+  <script defer src="pdf-lib.min.js"></script>
+  <script defer src="tesseract.min.js"></script>
+  <script defer src="ocr-assets.js"></script>
+  <script defer src="offline-ocr.js"></script>
+  <script defer src="sanctions-data.js"></script>
+  <script defer src="hardcoded-word-groups.js"></script>
+  <script defer src="word-finder-search.js"></script>
+  <script defer src="export-word-settings.js"></script>
+  <script defer src="settings-interactions.js"></script>
+  <script defer src="files-diffchecker.js"></script>
+  <script>
+    window.addEventListener('error', event => {
+      const controls = document.getElementById('appControls');
+      if (controls && controls.disabled) {
+        document.getElementById('loadingStatus').textContent = 'Could not load the offline tool. Check that all local files are available and reload.';
+        console.error('Files Diffchecker failed to initialize:', event.error || event.target);
+      }
+    }, true);
+  </script>
+</head>
+<body>
+  <p id="loadingStatus" role="status">Loading offline tools…</p>
+  <fieldset id="appControls" disabled>
+  <h1 class="tool-title">Files Diffchecker</h1>
+  <button class="settings-icon" id="settingsButton" type="button" aria-label="Open Settings" aria-controls="settingsMenu" aria-expanded="false">
+    <svg xmlns="http://www.w3.org/2000/svg" height="28" width="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06-.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+  </button>
+  <div id="settingsMenu" class="settings-menu" data-drag-window hidden>
+    <div data-drag-handle class="settings-menu-title">Settings</div>
+    <button type="button" data-open-dialog="appearanceDialog">Appearance Settings</button>
+    <button type="button" data-open-dialog="fontDialog">Font Settings</button>
+    <button type="button" data-open-dialog="wordDialog">Word Finder Settings</button>
+    <button type="button" id="closeSettingsMenu">Close</button>
+  </div>
+
+  <main>
+    <div class="view-controls">
+      <div class="view-switch" role="group" aria-label="Visible documents">
+        <button type="button" class="secondary" data-view="original" aria-pressed="false">1st Document</button>
+        <button type="button" class="secondary" data-view="changed" aria-pressed="false">2nd Document</button>
+        <button type="button" class="secondary" data-view="both" aria-pressed="true">Both</button>
+      </div>
+      <button type="button" id="clearButton" class="secondary">Clear</button>
+      <button type="button" id="addPair" class="add-pair" title="Add another comparison" aria-label="Add another comparison">+</button>
+    </div>
+    <div class="workspace" data-view="both">
+      <section class="file-panel" data-side="original" title="Drop a PDF or image here">
+        <div class="file-heading"><h2>SI / ESI / Attachment</h2><span class="filename" id="originalName">No file selected</span></div>
+        <div class="file-toolbar">
+          <label class="upload-button icon-button" title="Choose Original File"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 16V4m-4 4 4-4 4 4M4 16v4h16v-4"/></svg><input type="file" id="originalFile" aria-label="Choose Original File" accept=".pdf,.png,.jpg,.jpeg,.webp,application/pdf,image/png,image/jpeg,image/webp"></label>
+          <div class="editor-toolbar"></div>
+          <div class="zoom-controls" role="group" aria-label="Original zoom">
+            <button type="button" class="zoom-out" title="Zoom Out" aria-label="Zoom out original" disabled>−</button>
+            <span class="zoom-percent">115%</span>
+            <button type="button" class="zoom-fit" title="Fit Page Width" aria-label="Fit original page width" disabled>Fit</button>
+            <button type="button" class="zoom-in" title="Zoom In" aria-label="Zoom in original" disabled>+</button>
+          </div>
+        </div>
+        <p class="edit-status" role="status"></p>
+        <p class="file-status" id="originalStatus" role="status"></p>
+        <div class="file-viewer" id="originalViewer" tabindex="0" aria-label="Original file pages"></div>
+      </section>
+      <section class="file-panel" data-side="changed" title="Drop a PDF or image here">
+        <div class="file-heading"><h2>B/L Draft</h2><span class="filename" id="changedName">No file selected</span></div>
+        <div class="file-toolbar">
+          <label class="upload-button icon-button" title="Choose Changed File"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 16V4m-4 4 4-4 4 4M4 16v4h16v-4"/></svg><input type="file" id="changedFile" aria-label="Choose Changed File" accept=".pdf,.png,.jpg,.jpeg,.webp,application/pdf,image/png,image/jpeg,image/webp"></label>
+          <div class="editor-toolbar"></div>
+          <div class="zoom-controls" role="group" aria-label="Changed zoom">
+            <button type="button" class="zoom-out" title="Zoom Out" aria-label="Zoom out changed" disabled>−</button>
+            <span class="zoom-percent">115%</span>
+            <button type="button" class="zoom-fit" title="Fit Page Width" aria-label="Fit changed page width" disabled>Fit</button>
+            <button type="button" class="zoom-in" title="Zoom In" aria-label="Zoom in changed" disabled>+</button>
+          </div>
+        </div>
+        <p class="edit-status" role="status"></p>
+        <p class="file-status" id="changedStatus" role="status"></p>
+        <div class="file-viewer" id="changedViewer" tabindex="0" aria-label="Changed file pages"></div>
+      </section>
+      <aside class="word-panel" id="wordPanel">
+        <button type="button" id="toggleWordPanel" class="word-collapse" aria-expanded="true" aria-controls="wordPanel" aria-label="Hide Word Finder" title="Hide Word Finder">&gt;</button>
+        <div class="word-heading">
+          <h2>Word Finder</h2>
+        </div>
+        <div class="word-actions">
+          <button type="button" id="findWords">Find</button>
+          <button type="button" data-open-dialog="wordDialog">Word Finder Settings</button>
+        </div>
+        <p id="wordStatus" role="status"></p>
+        <div id="wordResults" class="word-results"></div>
+      </aside>
+    </div>
+    <section class="comparisons" aria-label="Comparison selections and results">
+      <div class="pair-heading">
+        <div><h2>Comparison boxes</h2></div>
+        <div class="actions"><button type="button" id="compareButton">Compare</button></div>
+      </div>
+      <div id="pairList" class="pair-list" aria-label="Comparison pairs"></div>
+      <div id="boxList" class="box-list" aria-label="Boxes in the selected comparison"></div>
+      <p id="compareStatus" role="status"></p>
+      <button type="button" id="compareEmpty" class="secondary" hidden>Compare Anyway</button>
+      <div id="comparisonResults"></div>
+    </section>
+  </main>
+
+  <template id="editorTemplate">
+    <div class="editor-controls" role="group">
+      <button type="button" class="secondary edit-mode icon-button" data-mode="box" aria-pressed="true" aria-label="Box" title="Box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="1"/></svg></button>
+      <button type="button" class="secondary edit-mode icon-button" data-mode="pen" aria-pressed="false" aria-label="Pen" title="Pen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg></button>
+      <button type="button" class="secondary edit-mode icon-button" data-mode="text" aria-pressed="false" aria-label="Text" title="Text"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6V4h16v2M12 4v16m-4 0h8"/></svg></button>
+      <div class="pen-options" hidden>
+        <input class="edit-color" type="color" value="#dc2626" aria-label="Pen and text color">
+        <input class="edit-size" type="range" min="1" max="12" value="3" aria-label="Pen thickness">
+        <button type="button" class="secondary clear-ink">Clear Ink</button>
+      </div>
+      <label class="text-size-control" hidden>Text size <input class="text-size" type="number" min="8" max="96" value="18"></label>
+      <label class="page-control" title="Annotation page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 3h8l4 4v14H6zM14 3v5h4M9 12h6M9 16h6"/></svg><select class="edit-page" aria-label="Annotation page"></select></label>
+      <button type="button" class="secondary edit-undo icon-button" aria-label="Undo" title="Undo" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 7 4 12l5 5M4 12h10a5 5 0 0 1 5 5"/></svg></button>
+      <button type="button" class="secondary edit-redo icon-button" aria-label="Redo" title="Redo" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m15 7 5 5-5 5m5-5H10a5 5 0 0 0-5 5"/></svg></button>
+      <button type="button" class="secondary edit-choose icon-button" aria-label="Choose Image" title="Choose Image"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8" cy="9" r="1.5"/><path d="m4 18 5-5 3 3 3-4 5 6"/></svg></button>
+      <input type="file" class="edit-image-file" accept="image/png,image/jpeg,image/webp" hidden>
+      <button type="button" class="edit-save icon-button" aria-label="Save PDF" title="Save PDF"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 3h12l3 3v15H4V3zM8 3v6h8V3M8 21v-8h8v8"/></svg></button>
+    </div>
+  </template>
+  <dialog id="saveDialog" class="settings-dialog" aria-labelledby="saveHeading">
+    <form id="saveForm">
+      <h2 id="saveHeading">Save Document as PDF</h2>
+      <label>File name <input name="filename" type="text" required></label>
+      <p class="dialog-status" role="status"></p>
+      <div class="dialog-actions"><button type="submit">Save PDF</button><button type="button" data-close-dialog>Cancel</button></div>
+    </form>
+  </dialog>
+  <dialog id="appearanceDialog" class="settings-dialog" data-drag-window aria-labelledby="appearanceHeading">
+    <form id="appearanceForm">
+      <h2 id="appearanceHeading" data-drag-handle>Appearance Settings</h2>
+      <label>Background color <input type="color" name="background"></label>
+      <label>Button color <input type="color" name="button"></label>
+      <p class="dialog-status" role="status"></p>
+      <div class="dialog-actions"><button type="submit">Save Settings</button><button type="button" data-reset="appearance">Reset Defaults</button><button type="button" data-close-dialog>Cancel</button></div>
+    </form>
+  </dialog>
+  <dialog id="fontDialog" class="settings-dialog" data-drag-window aria-labelledby="fontHeading">
+    <form id="fontForm">
+      <h2 id="fontHeading" data-drag-handle>Font Settings</h2>
+      <label>Font
+        <select name="font"><option value="'Segoe UI', sans-serif">Segoe UI</option><option value="Arial, sans-serif">Arial</option><option value="Verdana, sans-serif">Verdana</option><option value="Georgia, serif">Georgia</option><option value="'Courier New', monospace">Courier New</option></select>
+      </label>
+      <label>Text size (px) <input type="number" name="size" min="12" max="24" required></label>
+      <p class="dialog-status" role="status"></p>
+      <div class="dialog-actions"><button type="submit">Save Settings</button><button type="button" data-reset="font">Reset Defaults</button><button type="button" data-close-dialog>Cancel</button></div>
+    </form>
+  </dialog>
+  <dialog id="wordDialog" class="settings-dialog word-dialog" data-drag-window aria-labelledby="wordHeading">
+    <form id="wordForm">
+      <h2 id="wordHeading" data-drag-handle>Word Finder Settings</h2>
+      <p>These groups and the whole-word setting are shared by Export Diffchecker and Files Diffchecker.</p>
+      <label class="check-label"><input type="checkbox" id="wholeWord"> Match whole words only</label>
+      <div id="wordGroups"></div>
+      <button type="button" id="addWordGroup" class="secondary">Add Color Group</button>
+      <button type="button" id="hardcodedGroupsButton" class="secondary">Hardcoded Group</button>
+      <p class="dialog-status" role="status"></p>
+      <div class="dialog-actions"><button type="submit">Save Settings</button><button type="button" data-close-dialog>Cancel</button></div>
+    </form>
+  </dialog>
+  </fieldset>
+</body>
+</html>

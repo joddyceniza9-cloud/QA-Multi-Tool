@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Booking - Multi Tool</title>
+  <link rel="stylesheet" href="multi-tool.css">
+</head>
+<body class="workspace-page">
+  <header class="topbar" id="workspaceTopbar">
+    <a class="home-link" href="index.html" aria-label="Bumalik sa Multi Tool home">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5M5 9v11h14V9M9 20v-6h6v6"/></svg>
+      Home
+    </a>
+    <div class="brand"><span class="brand-mark" aria-hidden="true">MT</span><span><span class="brand-name">Multi Tool</span><span class="brand-caption">Team workspace</span></span></div>
+  </header>
+  <main class="workspace-main">
+    <div class="workspace-heading" id="workspaceHeading"><div><h1>Booking</h1><p>Select a tool to get started.</p></div></div>
+    <div class="workspace-controls">
+      <div class="active-tool-name" aria-live="polite"></div>
+      <nav class="tool-tabs" id="workspaceTabs" aria-label="Booking webtools">
+        <button class="tool-tab" id="bookingToolButton" type="button" aria-pressed="false">Booking Comparison and Verification Tool</button>
+      </nav>
+      <button class="workspace-toggle" type="button" aria-expanded="true" aria-controls="workspaceTopbar workspaceHeading workspaceTabs">
+        <span>Hide navigation</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg>
+      </button>
+    </div>
+    <section class="tool-content" aria-label="Tool Content">
+      <div class="empty-state" id="emptyState">
+        <span class="empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 13h8m-8 3h5"/></svg></span>
+        <strong>Select a tool</strong><p>Choose the Booking tool above to open your workspace.</p>
+      </div>
+      <iframe class="tool-frame" id="bookingToolFrame" title="Booking Comparison and Verification Tool" aria-hidden="true" src="booking-comparison.html"></iframe>
+    </section>
+  </main>
+  <script>
+    const button = document.getElementById('bookingToolButton');
+    const frame = document.getElementById('bookingToolFrame');
+    button.addEventListener('click', () => {
+      document.getElementById('emptyState').hidden = true;
+      frame.classList.add('is-active');
+      frame.setAttribute('aria-hidden', 'false');
+      button.setAttribute('aria-pressed', 'true');
+    });
+  </script>
+  <script src="workspace-navigation.js"></script>
+</body>
+</html>

@@ -1,0 +1,62 @@
+.settings-icon, #openSettingsBtn {
+  box-sizing: border-box;
+  width: 40px;
+  height: 40px;
+  margin: 0;
+  padding: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--icon-color, #1e3a5f);
+  border-radius: 50%;
+  background: #fff;
+  color: var(--icon-color, #1e3a5f);
+  box-shadow: none;
+  cursor: pointer;
+  transition: transform 0.3s ease;
+}
+.settings-icon:hover, #openSettingsBtn:hover {
+  background: #f1f5f9;
+  border-color: var(--icon-color, #1e3a5f);
+  filter: none;
+  transform: rotate(50deg);
+}
+.settings-icon svg, #openSettingsBtn svg {
+  width: 28px;
+  height: 28px;
+  flex: none;
+}
+.tool-title {
+  text-align: center;
+  color: var(--tool-title-color, #1e3a5f);
+  font-family: var(--tool-title-font, 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif);
+  font-size: var(--tool-title-size, 24px);
+  font-weight: 700;
+  letter-spacing: normal;
+  line-height: normal;
+}
+body.workspace-navigation-hidden .tool-title { display: none; }
+body.workspace-navigation-hidden > header > div { height: auto; min-height: 48px; padding-top: 4px; padding-bottom: 4px; }
+.hardcoded-groups-dialog { width: min(760px, calc(100% - 24px)); max-height: calc(100% - 24px); overflow: auto; padding: 20px; border: 1px solid #b8c2ce; border-radius: 8px; background: white; color: #17212f; font: 14px 'Segoe UI', sans-serif; }
+.hardcoded-groups-dialog::backdrop { background: #0008; }
+.hardcoded-groups-dialog h2 { margin: 0 0 12px; font-size: 20px; }
+.hardcoded-groups-dialog section { margin: 12px 0; padding: 12px; border: 1px solid #cbd5e1; border-radius: 6px; }
+.hardcoded-groups-dialog label { display: flex; align-items: center; gap: 8px; font-weight: 700; }
+.hardcoded-groups-dialog input { width: auto; }
+.hardcoded-groups-dialog summary { margin-top: 10px; cursor: pointer; }
+.hardcoded-groups-dialog li { margin: 5px 0; overflow-wrap: anywhere; }
+.hardcoded-groups-dialog button { padding: 8px 14px; border: 1px solid #1e3a5f; border-radius: 5px; background: #1e3a5f; color: white; cursor: pointer; }
+.hardcoded-swatch { display: inline-block; width: 16px; height: 16px; border: 1px solid #64748b; border-radius: 3px; }
+[data-drag-handle] {
+  cursor: move;
+  touch-action: none;
+  user-select: none;
+}
+[data-drag-handle]:focus-visible {
+  outline: 2px solid #4d94cf;
+  outline-offset: -2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .settings-icon, #openSettingsBtn { transition: none; }
+  .settings-icon:hover, #openSettingsBtn:hover { transform: none; }
+}

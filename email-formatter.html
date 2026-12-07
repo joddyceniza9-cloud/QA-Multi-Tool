@@ -1,0 +1,1030 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Email Formatter</title>
+  <style>
+    :root {
+      --label-color: #1e3a5f;
+      --button-bg: #1e3a5f;
+      --button-text: #ffffff;
+      --textarea-bg: #ffffff;
+      --body-bg: #eef1f5;
+      --header-color: #1e3a5f;
+      --icon-color: #1e3a5f;
+      --textbox-text-color: #1f2937;
+      --font-heading: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      --font-label: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      --font-button: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      --font-textarea: 'Courier New', Courier, monospace;
+      --font-body: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: var(--font-body);
+      background-color: var(--body-bg);
+      margin: 0;
+      padding: 0;
+    }
+
+    h2 {
+      text-align: center;
+      color: var(--header-color);
+      padding: 1rem 0;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      font-family: var(--font-heading);
+    }
+    #appTitle {
+      --tool-title-color: var(--header-color);
+      --tool-title-font: var(--font-heading);
+    }
+
+    .container {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 1rem;
+      padding: 1rem 1rem 2rem;
+      margin: 0 auto 1rem;
+      width: min(1200px, calc(100% - 2rem));
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.5);
+    }
+
+    .column {
+      flex: 1 1 100%;
+      padding: 1.5rem;
+      max-width: 100%;
+      background: #ffffff;
+      border-radius: 10px;
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
+      border: 1px solid #e2e8f0;
+    }
+
+    label {
+      display: block;
+      font-weight: 600;
+      color: var(--label-color);
+      margin-top: 1rem;
+      font-family: var(--font-label);
+    }
+
+    textarea {
+      width: 100%;
+      height: 120px;
+      padding: 0.5rem;
+      margin-top: 0.5rem;
+      background-color: var(--textarea-bg);
+      border: 1px solid #ccc;
+      border-radius: 4px;
+      resize: vertical;
+      color: var(--textbox-text-color);
+      font-family: var(--font-textarea);
+      font-size: 14px;
+      font-weight: bold;
+    }
+
+    button {
+      margin: 0.5rem 0.5rem 0.5rem 0;
+      padding: 0.5rem 1rem;
+      background-color: var(--button-bg);
+      color: var(--button-text);
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      font-family: var(--font-button);
+    }
+
+    button:hover {
+      filter: brightness(1.15);
+    }
+
+    .ripple {
+      position: absolute;
+      border-radius: 50%;
+      background-color: rgba(255, 255, 255, 0.6);
+      transform: scale(0);
+      animation: ripple-animation 600ms linear;
+      pointer-events: none;
+    }
+
+    @keyframes ripple-animation {
+      to {
+        transform: scale(4);
+        opacity: 0;
+      }
+    }
+
+    .btn-close {
+      background-color: #f8fafc !important;
+      color: #334155 !important;
+      border: 1px solid #cbd5e1 !important;
+      padding: 0.45rem 1.25rem !important;
+      border-radius: 6px !important;
+      cursor: pointer;
+      font-weight: 600;
+      width: auto !important;
+      text-align: center !important;
+    }
+
+    .btn-close:hover {
+      background-color: #e2e8f0 !important;
+      filter: none;
+    }
+
+    #countdown {
+      position: fixed;
+      top: 60px;
+      left: auto;
+      right: 20px;
+      background-color: var(--button-bg);
+      color: white;
+      padding: 10px 20px;
+      border-radius: 20px;
+      font-weight: bold;
+      box-shadow: 0 0 10px rgba(0, 0, 0, 0.2);
+      font-size: 16px;
+      display: none;
+      cursor: move;
+      user-select: none;
+    }
+
+    .settings-icon {
+      position: fixed;
+      top: 10px;
+      right: 10px;
+      background: white;
+      border: 2px solid var(--icon-color);
+      border-radius: 50%;
+      padding: 4px;
+      cursor: pointer;
+      z-index: 1001;
+      color: var(--icon-color);
+      width: 40px;
+      height: 40px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.3s ease;
+    }
+
+    .settings-icon:hover {
+      transform: rotate(50deg);
+    }
+
+    .settings-panel {
+      position: fixed;
+      top: 50px;
+      right: 10px;
+      background: white;
+      border: 1px solid #ccc;
+      border-radius: 8px;
+      padding: 1rem;
+      z-index: 1000;
+      display: none;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+      max-height: 80vh;
+      overflow-y: auto;
+      width: 220px;
+    }
+
+    .settings-panel label {
+      color: black;
+      font-weight: normal;
+      margin-top: 0.5rem;
+    }
+
+    .color-input {
+      width: 100%;
+      margin-bottom: 0.5rem;
+    }
+
+    .settings-panel button {
+      margin-top: 0.5rem;
+      width: 100%;
+      background-color: #f1f5f9;
+      color: #1e293b;
+      text-align: left;
+      font-weight: 500;
+    }
+
+    .settings-panel button:hover {
+      filter: none;
+      background-color: #e2e8f0;
+    }
+
+    .settings-panel button.danger {
+      background-color: #fee2e2;
+      color: #b91c1c;
+    }
+
+    .settings-panel button.danger:hover {
+      background-color: #fecaca;
+    }
+  </style>
+  <link rel="stylesheet" href="settings-interactions.css">
+  <script defer src="settings-interactions.js"></script>
+</head>
+
+<body>
+  <div id="appContent">
+    <h2 id="appTitle" class="tool-title">Email Formatter - Production</h2>
+    <div id="countdown" draggable="true">03:00</div>
+    <button class="settings-icon" onclick="toggleSettings(event)" aria-label="Settings">
+      <svg xmlns="http://www.w3.org/2000/svg" height="28" width="28" viewBox="0 0 24 24" fill="none"
+        stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="3"></circle>
+        <path
+          d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z">
+        </path>
+      </svg>
+    </button>
+    <div class="settings-panel" id="settingsPanel" data-drag-window>
+      <div data-drag-handle style="font-weight:600; color:#1e3a5f; padding:0 0 0.5rem;">Settings</div>
+      <button onclick="openGeneralModal()">⚙️ General Settings</button>
+      <button onclick="openAppearanceModal()">🎨 Appearance Settings</button>
+      <button onclick="openFontModal()">🔡 Font Settings</button>
+      <button onclick="openPhraseSettingsModal()">🔤 Phrase Conversion Settings</button>
+      <button onclick="openDomainTypoModal()">🌐 Domain & Typo Settings</button>
+      <button onclick="showScope()">📄 View Tool Scope</button>
+
+      <hr style="margin: 0.75rem 0;">
+      <button class="btn-close" onclick="closeSettingsPanel()">Close</button>
+
+      <div id="generalModal" data-drag-window style="display:none; position:fixed; top:10%; left:50%; transform:translateX(-50%);
+background:#fff; border-radius:10px; padding:1.5rem; width:90%; max-width:420px; z-index:1002;
+box-shadow: 0 4px 20px rgba(0,0,0,0.3); font-family:'Segoe UI', Arial, sans-serif;
+max-height: 80vh; overflow-y: auto;">
+        <h2 data-drag-handle style="margin-top:0;">⚙️ General Settings</h2>
+        <label>System Title
+          <input type="text" id="systemTitleInput"
+            style="width:100%;padding:0.5rem;margin-top:0.25rem;box-sizing:border-box;">
+        </label>
+        <label>Auto-Clear Timer (minutes) <span style="font-weight:normal; font-size:12px; color:#64748b;">(default is 3
+            minutes)</span>
+          <input type="number" id="autoClearMinutesInput" min="1" step="1"
+            style="width:100%;padding:0.5rem;margin-top:0.25rem;box-sizing:border-box;">
+        </label>
+        <div style="text-align: right; margin-top: 1rem;">
+          <button class="btn-close" onclick="closeGeneralModal()">Close</button>
+        </div>
+      </div>
+
+      <div id="appearanceModal" data-drag-window style="display:none; position:fixed; top:10%; left:50%; transform:translateX(-50%);
+background:#fff; border-radius:10px; padding:1.5rem; width:90%; max-width:420px; z-index:1002;
+box-shadow: 0 4px 20px rgba(0,0,0,0.3); font-family:'Segoe UI', Arial, sans-serif;
+max-height: 80vh; overflow-y: auto;">
+        <h2 data-drag-handle style="margin-top:0;">🎨 Appearance Settings</h2>
+        <label>Header Color <input type="color" class="color-input" data-var="--header-color"></label>
+        <label>Label Color <input type="color" class="color-input" data-var="--label-color"></label>
+        <label>Button Background <input type="color" class="color-input" data-var="--button-bg"></label>
+        <label>Textarea Background <input type="color" class="color-input" data-var="--textarea-bg"></label>
+        <label>Body Background <input type="color" class="color-input" data-var="--body-bg"></label>
+        <label>Textbox Text Color <input type="color" class="color-input" data-var="--textbox-text-color"></label>
+        <label>Settings Icon Color <input type="color" class="color-input" data-var="--icon-color"></label>
+        <button onclick="restoreDefaults()" style="background-color:#f1f5f9;color:#1e293b;width:100%;">Restore
+          Defaults</button>
+        <div style="text-align: right; margin-top: 1rem;">
+          <button class="btn-close" onclick="closeAppearanceModal()">Close</button>
+        </div>
+      </div>
+
+      <div id="fontModal" data-drag-window style="display:none; position:fixed; top:10%; left:50%; transform:translateX(-50%);
+background:#fff; border-radius:10px; padding:1.5rem; width:90%; max-width:420px; z-index:1002;
+box-shadow: 0 4px 20px rgba(0,0,0,0.3); font-family:'Segoe UI', Arial, sans-serif;
+max-height: 80vh; overflow-y: auto;">
+        <h2 data-drag-handle style="margin-top:0;">🔡 Font Settings</h2>
+        <label>Headings
+          <select class="font-input" data-var="--font-heading"
+            style="width:100%;padding:0.4rem;margin-top:0.25rem;"></select>
+        </label>
+        <label>Labels
+          <select class="font-input" data-var="--font-label"
+            style="width:100%;padding:0.4rem;margin-top:0.25rem;"></select>
+        </label>
+        <label>Buttons
+          <select class="font-input" data-var="--font-button"
+            style="width:100%;padding:0.4rem;margin-top:0.25rem;"></select>
+        </label>
+        <label>Textboxes / Textareas
+          <select class="font-input" data-var="--font-textarea"
+            style="width:100%;padding:0.4rem;margin-top:0.25rem;"></select>
+        </label>
+        <label>Body / Page Text
+          <select class="font-input" data-var="--font-body"
+            style="width:100%;padding:0.4rem;margin-top:0.25rem;"></select>
+        </label>
+        <button onclick="restoreFontDefaults()" style="background-color:#f1f5f9;color:#1e293b;width:100%;">Restore
+          Font Defaults</button>
+        <div style="text-align: right; margin-top: 1rem;">
+          <button class="btn-close" onclick="closeFontModal()">Close</button>
+        </div>
+      </div>
+
+      <div id="phraseSettingsModal" data-drag-window style="display:none; position:fixed; top:10%; left:50%; transform:translateX(-50%);
+background:#fff; border-radius:10px; padding:1.5rem; width:90%; max-width:420px; z-index:1002;
+box-shadow: 0 4px 20px rgba(0,0,0,0.3); font-family:'Segoe UI', Arial, sans-serif;
+max-height: 80vh; overflow-y: auto;">
+        <h2 data-drag-handle style="margin-top:0;">🔤 Phrase Conversion Settings</h2>
+        <label style="color:var(--label-color);">space to convert into _</label>
+        <textarea id="spaceToUnderscore" placeholder="e.g. PTSJ BL" style="width: 100%; height: 50px;"></textarea>
+
+        <label style="color:var(--label-color);">space to convert into .</label>
+        <textarea id="spaceToDot" placeholder="e.g. EXPRESS COM" style="width: 100%; height: 50px;"></textarea>
+
+        <label style="color:var(--label-color);">space to convert into -</label>
+        <textarea id="spaceToDash" placeholder="e.g. NITTSU SHPP" style="width: 100%; height: 50px;"></textarea>
+        <div style="text-align: right; margin-top: 1rem;">
+          <button class="btn-close" onclick="closePhraseSettingsModal()">Close</button>
+        </div>
+      </div>
+
+      <div id="domainTypoModal" data-drag-window style="display:none; position:fixed; top:10%; left:50%; transform:translateX(-50%);
+background:#fff; border-radius:10px; padding:1.5rem; width:90%; max-width:460px; z-index:1002;
+box-shadow: 0 4px 20px rgba(0,0,0,0.3); font-family:'Segoe UI', Arial, sans-serif;
+max-height: 80vh; overflow-y: auto;">
+        <h2 data-drag-handle style="margin-top:0;">🌐 Domain & Typo Settings</h2>
+        <p style="font-size:13px; color:#475569; margin-top:-0.5rem;">Add entries here to recognize new domain
+          endings or underscore typos in emails — no code changes needed.</p>
+        <label style="color:var(--label-color);">Custom Domain Endings <span
+            style="font-weight:normal; font-size:12px; color:#64748b;">(comma or new line separated, e.g.
+            .bt, .example)</span></label>
+        <textarea id="customDomainEndings" placeholder="e.g. .bt, .example, .co.uk"
+          style="width: 100%; height: 70px;"></textarea>
+
+        <label style="color:var(--label-color);">Custom Underscore Typos <span
+            style="font-weight:normal; font-size:12px; color:#64748b;">(comma or new line separated, e.g.
+            UNDERSOCRE, UNDER SOCRE)</span></label>
+        <textarea id="customUnderscoreTypos" placeholder="e.g. UNDERSOCRE, UNDER SOCRE"
+          style="width: 100%; height: 70px;"></textarea>
+        <div style="text-align: right; margin-top: 1rem;">
+          <button class="btn-close" onclick="closeDomainTypoModal()">Close</button>
+        </div>
+      </div>
+      <div id="scopeModal" data-drag-window style="display:none; position:fixed; top:10%; left:50%; transform:translateX(-50%);
+background:#fff; border-radius:10px; padding:1.5rem; width:90%; max-width:600px; z-index:1002;
+box-shadow: 0 4px 20px rgba(0,0,0,0.3); font-family:Arial, sans-serif;
+max-height: 80vh; overflow-y: auto;">
+
+
+        <h2 data-drag-handle>View Tool Scope</h2>
+        <h3>📄 What Can This Tool Do?</h3>
+        <p style="font-size: 18px;"><strong>✉️ Automatic Email Formatter</strong></p>
+        <ul>
+          <li style="font-size: 15px;">Normalizes spaces to underscores </li>
+          <li style="font-size: 15px;">Auto-converts UNDERBAR, UNDERSCORE, UNDERLINE (including typos UNDERSCODE,
+            UNDERCORE, UNDERSCOR, UNDERBER & UNDERSDORE etc.) into _ </li>
+          <li style="font-size: 15px;">Domain endings recognized (.com, .net, .org, .edu, .gov, .mil, .int, .co.jp,
+            .ne.jp, .or.jp, .ac.jp, .go.jp, .org.uk, .gov.ph, .co, .ph, .jp, .co.in, .tw, .komatsu, .toray, .canon, .bt
+            &
+            etc.) </li>
+          <li style="font-size: 15px;">Converts custom phrases like PTSJ BL to PTSJ_BL, EXPRESS COM to EXPRESS.COM, etc.
+          </li>
+          <li style="font-size: 15px;">Merges broken or split phrases automatically</li>
+          <li style="font-size: 15px;">Separates multiple merged email addresses</li>
+          <li style="font-size: 15px;">Deletes common separators (; : , / \ and)</li>
+          <li style="font-size: 15px;">Removes unnecessary prefixes (e.g., BL/ or trailing ***)</li>
+          <li style="font-size: 15px;">Alerts the user to any partially broken email for manual check</li>
+        </ul>
+
+        <p style="font-size: 18px;"><strong>🔂 De-Duplication Toggle</strong></p>
+        <p style="font-size: 15px;">Optionally removes duplicate email addresses to avoid redundant delivery.</p>
+
+        <p style="font-size: 18px;"><strong>👥 User-Friendly Tools</strong></p>
+        <li style="font-size: 15px;"><strong>🗑️ Clear Button:</strong>Quickly clears all input/output.</li>
+        <li style="font-size: 15px;"><strong>⏳ Auto-Clear Countdown: </strong>Draggable timer automatically clears all
+          data after 180 seconds (for Production team) and 60 seconds (for Issuance team and Pending team) if left open,
+          preventing accidental re-use.</li>
+
+        <p style="font-size: 18px;"><strong>🎨 Customizable Styling</strong></p>
+        <p style="font-size: 15px;">Adjust colors for UI elements for user comfort. </p>
+
+        <p style="font-size: 18px;">🛠️ <strong>Settings:</strong></p>
+        <li style="font-size: 15px;">Live color customization</li>
+        <li style="font-size: 15px;">Restore defaults anytime</li>
+        <br>
+        <p style="font-size: 13px; color: green"><em>All formatting runs fully in your browser only.</em></p>
+
+        <div style="text-align: right;">
+          <button class="btn-close" onclick="closeScope()">Close</button>
+        </div>
+      </div>
+
+
+    </div>
+
+
+    <div class="container">
+      <div class="column">
+        <label for="emailInput">Original Email Addresses:</label>
+        <textarea id="emailInput" placeholder="Enter email addresses..."></textarea>
+        <label><input type="checkbox" id="dedupeToggle" /> Remove Duplicates</label>
+        <button onclick="rippleEffect(event); processEmails(); startCountdown()">SUBMIT</button>
+        <button onclick="rippleEffect(event); clearField(); stopCountdown()">CLEAR</button>
+        <button onclick="rippleEffect(event); convertEmailResultToLowercase()">TO LOWERCASE</button>
+
+
+        <label for="emailResult">Formatted Email Addresses:</label>
+        <textarea id="emailResult" readonly></textarea>
+        <button onclick="rippleEffect(event); copyToClipboard('emailResult')">COPY</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function rippleEffect(e) {
+      const button = e.currentTarget;
+      const ripple = document.createElement("span");
+      ripple.classList.add("ripple");
+      const rect = button.getBoundingClientRect();
+      ripple.style.left = `${e.clientX - rect.left}px`;
+      ripple.style.top = `${e.clientY - rect.top}px`;
+      ripple.style.width = ripple.style.height = `${Math.max(rect.width, rect.height)}px`;
+      button.appendChild(ripple);
+      ripple.addEventListener("animationend", () => ripple.remove());
+    }
+
+    function applyCustomSpaceConversions(inputText) {
+      const parseEntries = (textareaId) => {
+        return document.getElementById(textareaId).value
+          .split(/\n|,/)
+          .map(s => s.trim())
+          .filter(Boolean);
+      };
+
+      const underscoreList = parseEntries('spaceToUnderscore');
+      const dotList = parseEntries('spaceToDot');
+      const dashList = parseEntries('spaceToDash');
+      const allSettings = [...underscoreList, ...dotList, ...dashList].map(e => e.toUpperCase().trim());
+
+      const missingMatches = new Set();
+      let result = inputText;
+
+      const applyReplacements = (list, char) => {
+        list.forEach(phrase => {
+          const escaped = phrase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          const pattern = new RegExp(escaped, 'gi');
+          result = result.replace(pattern, phrase.replace(/\s+/g, char));
+        });
+      };
+
+      applyReplacements(underscoreList, '_');
+      applyReplacements(dotList, '.');
+      applyReplacements(dashList, '-');
+
+      const lines = result.split(/\r?\n|[;,/\\]/);
+      lines.forEach(line => {
+        const atIndex = line.indexOf('@');
+        if (atIndex > 0) {
+          const localPart = line.slice(0, atIndex).trim();
+          if (/\s/.test(localPart)) {
+            const upperLocal = localPart.toUpperCase();
+            if (!allSettings.includes(upperLocal)) {
+              missingMatches.add(localPart);
+            }
+          }
+        }
+      });
+
+      if (missingMatches.size > 0) {
+        alert(`Please inquire the space(s) on the Local part of your E-mail address:\n\n"${[...missingMatches].join('", "')}"`);
+      }
+
+      return result;
+    }
+
+
+    const emailRegex = /^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}(?:\.[A-Z]{2,})*$/i;
+
+    function normalizeUnderscore(text) {
+      const patterns = [
+        /\(?["']?\s*UNDER\s*BAR\s*["']?\)?/gi,
+        /\(?["']?\s*UNDERBAR\s*["']?\)?/gi,
+        /\(?["']?\s*UNDER\s*SCORE\s*["']?\)?/gi,
+        /\(?["']?\s*UNDERSCORE\s*["']?\)?/gi,
+        /\(?["']?\s*UNDER\s*CORE\s*["']?\)?/gi,
+        /\(?["']?\s*UNDERCORE\s*["']?\)?/gi,
+        /\(?["']?\s*UNDER\s*BER\s*["']?\)?/gi,
+        /\(?["']?\s*UNDERBER\s*["']?\)?/gi,
+        /\(?["']?\s*UNDER\s*LINE\s*["']?\)?/gi,
+        /\(?["']?\s*UNDERLINE\s*["']?\)?/gi,
+        /\(?["']?\s*UNDER\s*SCODE\s*["']?\)?/gi,
+        /\(?["']?\s*UNDERSCODE\s*["']?\)?/gi,
+        /\(?["']?\s*UNDER\s*SDORE\s*["']?\)?/gi,
+        /\(?["']?\s*UNDERSDORE\s*["']?\)?/gi,
+        /\(?["']?\s*UNDER\s*SCOR\s*["']?\)?/gi,
+        /\(?["']?\s*UNDERSCOR\s*["']?\)?/gi
+      ];
+      for (let pattern of patterns) {
+        text = text.replace(pattern, '_');
+      }
+      return text;
+    }
+
+    function fixEmailFormatting(text) {
+      text = text.toLowerCase().replace(/\s+/g, '').replace(/\.{2,}/g, '.');
+      let parts = text.split('@');
+      if (parts.length !== 2) return text;
+      let local = parts[0].replace(/^\.+|\.+$/g, '');
+      let domain = parts[1].replace(/^\.+|\.+$/g, '');
+      return local + '@' + domain;
+    }
+
+    function splitMergedEmails(text) {
+      const emails = [];
+      const domainEndings = ['.com', '.net', '.org', '.edu', '.gov', '.mil', '.int', '.co.jp', '.ne.jp', '.or.jp', '.ac.jp', '.go.jp', '.org.uk', '.gov.ph', '.co', '.ph', '.jp', '.co.in', '.tw', '.komatsu', '.toray', '.canon', '.bt', ...getCustomDomainEndings()];
+      domainEndings.sort((a, b) => b.length - a.length);
+      const tldPattern = domainEndings.map(tld => tld.replace(/\./g, '\\.')).join('|');
+      const emailPattern = new RegExp(`[a-z0-9._%+-]+@[a-z0-9.-]+(?:${tldPattern})`, 'gi');
+      let match;
+      while ((match = emailPattern.exec(text)) !== null) {
+        emails.push(match[0].toUpperCase());
+      }
+      return emails;
+    }
+
+    function processEmails() {
+      let input = document.getElementById('emailInput').value || '';
+
+
+      input = input.replace(/\s+AND\s+/gi, '\n');
+
+      input = input.replace(/\s*[\*#+]+\s*/g, '');
+
+      input = input
+        .replace(/#+/g, '')
+        .replace(/\*+/g, '')
+        .replace(/\++/g, '');
+
+      input = input
+        .replace(/U[\s*+#\r\n]*N[\s*+#\r\n]*D[\s*+#\r\n]*E[\s*+#\r\n]*R[\s*+#\r\n]*S[\s*+#\r\n]*C[\s*+#\r\n]*O[\s*+#\r\n]*R[\s*+#\r\n]*/gi, 'UNDERSCOR')
+        .replace(/U[\s*+#\r\n]*N[\s*+#\r\n]*D[\s*+#\r\n]*E[\s*+#\r\n]*R[\s*+#\r\n]*S[\s*+#\r\n]*C[\s*+#\r\n]*O[\s*+#\r\n]*R[\s*+#\r\n]*E/gi, 'UNDERSCORE')
+        .replace(/U[\s*+#\r\n]*N[\s*+#\r\n]*D[\s*+#\r\n]*E[\s*+#\r\n]*R[\s*+#\r\n]*S[\s*+#\r\n]*C[\s*+#\r\n]*O[\s*+#\r\n]*D[\s*+#\r\n]*E/gi, 'UNDERSCODE')
+        .replace(/U[\s*+#\r\n]*N[\s*+#\r\n]*D[\s*+#\r\n]*E[\s*+#\r\n]*R[\s*+#\r\n]*S[\s*+#\r\n]*D[\s*+#\r\n]*O[\s*+#\r\n]*R[\s*+#\r\n]*E/gi, 'UNDERSDORE')
+        .replace(/U[\s*+#\r\n]*N[\s*+#\r\n]*D[\s*+#\r\n]*E[\s*+#\r\n]*R[\s*+#\r\n]*B[\s*+#\r\n]*A[\s*+#\r\n]*R/gi, 'UNDERBAR')
+        .replace(/U[\s*+#\r\n]*N[\s*+#\r\n]*D[\s*+#\r\n]*E[\s*+#\r\n]*R[\s*+#\r\n]*L[\s*+#\r\n]*I[\s*+#\r\n]*N[\s*+#\r\n]*E/gi, 'UNDERLINE')
+        .replace(/U[\s*+#\r\n]*N[\s*+#\r\n]*D[\s*+#\r\n]*E[\s*+#\r\n]*R[\s*+#\r\n]*B[\s*+#\r\n]*E[\s*+#\r\n]*R/gi, 'UNDERBER')
+        .replace(/U[\s*+#\r\n]*N[\s*+#\r\n]*D[\s*+#\r\n]*E[\s*+#\r\n]*R[\s*+#\r\n]*C[\s*+#\r\n]*O[\s*+#\r\n]*R[\s*+#\r\n]*E/gi, 'UNDERCORE');
+
+      input = applyCustomUnderscoreTypos(input);
+
+      input = applyCustomSpaceConversions(input);
+
+      input = input.replace(/[\s"']?\(?\bAT\b\)?[\s"']?/gi, '@').trim();
+
+      const fixedLines = input.split(/\r?\n/).map(line => {
+        const atIndex = line.indexOf('@');
+        if (atIndex === -1) return line;
+
+        let local = line.slice(0, atIndex);
+        let domain = line.slice(atIndex + 1).trim();
+
+        const phrasePattern = new RegExp(
+          `["'(]*\\s*(UNDER[\\s_]*SCORE|UNDERSCORE|UNDER[\\s_]*BAR|UNDERBAR|UNDER[\\s_]*LINE|UNDERLINE|UNDER[\\s_]*SCODE|UNDERSCODE|UNDER[\\s_]*CORE|UNDERCORE|UNDER[\\s_]*BER|UNDERBER|UNDER[\\s_]*SCOR|UNDERSCOR|UNDER[\\s_]*SDORE|UNDERSDORE)\\s*["')]*`,
+          'gi'
+        );
+
+        local = local
+          .replace(/^[+\s]+|[+\s]+$/g, '')
+          .replace(phrasePattern, '_')
+          .replace(/_+/g, '_')
+          .replace(/^_+|_+$/g, '');
+
+        domain = domain.replace(/\s+/g, '');
+        return `${local}@${domain}`;
+      });
+
+      input = fixedLines.join(' ');
+
+      input = normalizeUnderscore(input)
+        .replace(/\bE[\s-]?MAIL\b:?/gi, '')
+        .replace(/\b[\s'"()]*AT[\s'"()]*\b/gi, '@')
+        .replace(/\r?\n/g, ' ')
+        .replace(/"/g, '')
+        .trim();
+
+      input = applyCustomUnderscoreTypos(input);
+
+      const separators = /[;:,/\\]/;
+      let chunks = input.split(separators).map(s => s.trim()).filter(Boolean);
+
+      const candidateEmails = [], flaggedInvalids = [];
+
+      for (let i = 0; i < chunks.length; i++) {
+        const originalChunk = chunks[i];
+        const cleanedChunk = originalChunk.toLowerCase().replace(/\s+/g, '');
+        const possibleEmails = splitMergedEmails(cleanedChunk);
+        let foundValid = false;
+        for (let sc of possibleEmails) {
+          if (emailRegex.test(sc)) {
+            let fixedEmail = fixEmailFormatting(sc).toUpperCase();
+            candidateEmails.push(fixedEmail);
+            foundValid = true;
+          }
+        }
+        if (i > 0 && !foundValid) flaggedInvalids.push(originalChunk);
+      }
+
+      if (flaggedInvalids.length > 0) {
+        alert(`Please inquire "${flaggedInvalids.join('", "')}" to Issue office.`);
+      }
+
+      const dedupe = document.getElementById('dedupeToggle').checked;
+
+      const outputEmails = dedupe
+        ? [...new Set(candidateEmails.map(e =>
+          e.replace(/^\s+/, '')
+            .replace(/^_+/, '')
+            .replace(/\+/g, '')
+        ))]
+        : candidateEmails.map(e =>
+          e.replace(/^\s+/, '')
+            .replace(/^_+/, '')
+            .replace(/\+/g, '')
+        );
+
+      const finalEmails = outputEmails.length > 1
+        ? outputEmails.map((e, i) => i === outputEmails.length - 1 ? e : (e.endsWith(';') ? e : `${e};`))
+        : outputEmails;
+
+      document.getElementById('emailResult').value = finalEmails.join("\n");
+    }
+
+    function convertResultToLowercase() {
+      const resultField = document.getElementById('emailAddressResult');
+      resultField.value = resultField.value.toLowerCase();
+    }
+
+
+    function copyToClipboard(id) {
+      const f = document.getElementById(id);
+      f.select();
+      f.setSelectionRange(0, 99999);
+      navigator.clipboard.writeText(f.value);
+    }
+
+    function convertEmailResultToLowercase() {
+      const resultField = document.getElementById('emailResult');
+      resultField.value = resultField.value.toLowerCase();
+    }
+
+    function clearField() {
+      document.getElementById('emailInput').value = '';
+      document.getElementById('emailResult').value = '';
+    }
+
+    const countdownEl = document.getElementById("countdown");
+    let isDragging = false, offsetX = 0, offsetY = 0;
+
+    countdownEl.addEventListener("mousedown", function (e) {
+      isDragging = true;
+      offsetX = e.clientX - countdownEl.getBoundingClientRect().left;
+      offsetY = e.clientY - countdownEl.getBoundingClientRect().top;
+    });
+
+    document.addEventListener("mouseup", () => isDragging = false);
+
+    document.addEventListener("mousemove", function (e) {
+      if (isDragging) {
+        countdownEl.style.left = (e.clientX - offsetX) + "px";
+        countdownEl.style.top = (e.clientY - offsetY) + "px";
+        countdownEl.style.right = "auto";
+      }
+    });
+
+    let countdownTimer;
+    let countdown = 180;
+    function startCountdown() {
+      clearTimeout(countdownTimer);
+      countdown = autoClearMinutes * 60;
+      document.getElementById("countdown").style.display = 'block';
+      updateCountdown();
+    }
+    function stopCountdown() {
+      clearTimeout(countdownTimer);
+      document.getElementById("countdown").style.display = 'none';
+    }
+    function updateCountdown() {
+      const minutes = String(Math.floor(countdown / 60)).padStart(2, '0');
+      const seconds = String(countdown % 60).padStart(2, '0');
+      document.getElementById("countdown").innerText = `${minutes}:${seconds}`;
+      if (countdown === 0) {
+        clearField();
+        document.getElementById("countdown").style.display = 'none';
+      } else {
+        countdown--;
+        countdownTimer = setTimeout(updateCountdown, 1000);
+      }
+    }
+
+    const defaultStyles = {
+      '--label-color': '#1e3a5f',
+      '--button-bg': '#1e3a5f',
+      '--button-text': '#ffffff',
+      '--textarea-bg': '#ffffff',
+      '--body-bg': '#eef1f5',
+      '--header-color': '#1e3a5f',
+      '--icon-color': '#1e3a5f',
+      '--textbox-text-color': '#1f2937',
+    };
+
+    function scopedKey(baseKey) { return baseKey; }
+
+    const settingsPanel = document.getElementById('settingsPanel');
+
+    function toggleSettings(e) {
+      e.stopPropagation();
+      settingsPanel.style.display = settingsPanel.style.display === 'block' ? 'none' : 'block';
+    }
+
+    function openToolSettings() {
+      settingsPanel.style.display = 'block';
+    }
+
+    window.addEventListener('message', (event) => {
+      if (event.source === window.parent &&
+          event.data &&
+          event.data.type === 'multi-tool-open-settings') {
+        openToolSettings();
+      }
+    });
+
+    function closeSettingsPanel() {
+      settingsPanel.style.display = 'none';
+    }
+
+    function applyAppearanceStyles(styles) {
+      Object.keys(defaultStyles).forEach(key => {
+        document.documentElement.style.setProperty(key, styles[key] || defaultStyles[key]);
+      });
+      document.querySelectorAll('.color-input').forEach(input => {
+        const variable = input.getAttribute('data-var');
+        input.value = styles[variable] || defaultStyles[variable];
+      });
+    }
+
+    const APPEARANCE_SETTINGS_KEY = 'emailFormatterAppearanceSettings';
+
+    function loadAppearanceSettings() {
+      let stored = {};
+      try { stored = JSON.parse(localStorage.getItem(scopedKey(APPEARANCE_SETTINGS_KEY))) || {}; } catch { stored = {}; }
+      applyAppearanceStyles({ ...defaultStyles, ...stored });
+    }
+
+    function saveAppearanceSettings() {
+      const data = {};
+      Object.keys(defaultStyles).forEach(key => {
+        data[key] = getComputedStyle(document.documentElement).getPropertyValue(key).trim();
+      });
+      localStorage.setItem(scopedKey(APPEARANCE_SETTINGS_KEY), JSON.stringify(data));
+    }
+
+    document.querySelectorAll('.color-input').forEach(input => {
+      input.addEventListener('input', () => {
+        const variable = input.getAttribute('data-var');
+        document.documentElement.style.setProperty(variable, input.value);
+        saveAppearanceSettings();
+      });
+    });
+
+    function restoreDefaults() {
+      applyAppearanceStyles(defaultStyles);
+      saveAppearanceSettings();
+    }
+
+    function showScope() {
+      document.getElementById('scopeModal').style.display = 'block';
+    }
+
+    function closeScope() {
+      document.getElementById('scopeModal').style.display = 'none';
+    }
+
+    function openAppearanceModal() { document.getElementById('appearanceModal').style.display = 'block'; }
+    function closeAppearanceModal() { document.getElementById('appearanceModal').style.display = 'none'; }
+
+    const FONT_SETTINGS_KEY = 'emailFormatterFontSettings';
+    const fontOptions = [
+      { label: "Segoe UI (Default)", value: "'Segoe UI', Tahoma, Geneva, Verdana, sans-serif" },
+      { label: "Arial", value: "Arial, Helvetica, sans-serif" },
+      { label: "Helvetica", value: "Helvetica, Arial, sans-serif" },
+      { label: "Verdana", value: "Verdana, Geneva, sans-serif" },
+      { label: "Tahoma", value: "Tahoma, Geneva, sans-serif" },
+      { label: "Trebuchet MS", value: "'Trebuchet MS', sans-serif" },
+      { label: "Calibri", value: "Calibri, Candara, sans-serif" },
+      { label: "Candara", value: "Candara, Calibri, sans-serif" },
+      { label: "Cambria", value: "Cambria, Georgia, serif" },
+      { label: "Corbel", value: "Corbel, Calibri, sans-serif" },
+      { label: "Constantia", value: "Constantia, Georgia, serif" },
+      { label: "Century Gothic", value: "'Century Gothic', Verdana, sans-serif" },
+      { label: "Franklin Gothic Medium", value: "'Franklin Gothic Medium', Arial, sans-serif" },
+      { label: "Gill Sans", value: "'Gill Sans', 'Gill Sans MT', Calibri, sans-serif" },
+      { label: "Lucida Sans Unicode", value: "'Lucida Sans Unicode', 'Lucida Grande', sans-serif" },
+      { label: "Segoe Print", value: "'Segoe Print', 'Comic Sans MS', cursive" },
+      { label: "Comic Sans MS", value: "'Comic Sans MS', 'Comic Sans', cursive" },
+      { label: "Impact", value: "Impact, Haettenschweiler, sans-serif" },
+      { label: "Arial Black", value: "'Arial Black', Gadget, sans-serif" },
+      { label: "Georgia", value: "Georgia, 'Times New Roman', serif" },
+      { label: "Times New Roman", value: "'Times New Roman', Times, serif" },
+      { label: "Palatino Linotype", value: "'Palatino Linotype', 'Book Antiqua', Palatino, serif" },
+      { label: "Book Antiqua", value: "'Book Antiqua', Palatino, serif" },
+      { label: "Garamond", value: "Garamond, 'Times New Roman', serif" },
+      { label: "Bookman Old Style", value: "'Bookman Old Style', serif" },
+      { label: "Rockwell", value: "Rockwell, 'Courier Bold', serif" },
+      { label: "Courier New (Monospace)", value: "'Courier New', Courier, monospace" },
+      { label: "Consolas (Monospace)", value: "Consolas, 'Lucida Console', monospace" },
+      { label: "Lucida Console (Monospace)", value: "'Lucida Console', Monaco, monospace" },
+    ];
+    const DEFAULT_FONT_VALUE = fontOptions[0].value;
+    const DEFAULT_MONOSPACE_FONT_VALUE = "'Courier New', Courier, monospace";
+    const defaultFontStyles = {
+      '--font-heading': DEFAULT_FONT_VALUE,
+      '--font-label': DEFAULT_FONT_VALUE,
+      '--font-button': DEFAULT_FONT_VALUE,
+      '--font-textarea': DEFAULT_MONOSPACE_FONT_VALUE,
+      '--font-body': DEFAULT_FONT_VALUE,
+    };
+
+    function populateFontSelects() {
+      document.querySelectorAll('.font-input').forEach(select => {
+        select.innerHTML = fontOptions.map(f => `<option value="${f.value}">${f.label}</option>`).join('');
+        const variable = select.getAttribute('data-var');
+        select.value = defaultFontStyles[variable];
+        select.addEventListener('change', () => {
+          document.documentElement.style.setProperty(variable, select.value);
+          saveFontSettings();
+        });
+      });
+    }
+
+    function applyFontStyles(styles) {
+      Object.keys(defaultFontStyles).forEach(variable => {
+        document.documentElement.style.setProperty(variable, styles[variable] || defaultFontStyles[variable]);
+      });
+      document.querySelectorAll('.font-input').forEach(select => {
+        const variable = select.getAttribute('data-var');
+        select.value = styles[variable] || defaultFontStyles[variable];
+      });
+    }
+
+    function saveFontSettings() {
+      const data = {};
+      Object.keys(defaultFontStyles).forEach(variable => {
+        data[variable] = getComputedStyle(document.documentElement).getPropertyValue(variable).trim();
+      });
+      localStorage.setItem(scopedKey(FONT_SETTINGS_KEY), JSON.stringify(data));
+    }
+
+    function loadFontSettings() {
+      let stored = {};
+      try { stored = JSON.parse(localStorage.getItem(scopedKey(FONT_SETTINGS_KEY))) || {}; } catch { stored = {}; }
+      applyFontStyles({ ...defaultFontStyles, ...stored });
+    }
+
+    function restoreFontDefaults() {
+      applyFontStyles(defaultFontStyles);
+      saveFontSettings();
+    }
+
+    function openFontModal() { document.getElementById('fontModal').style.display = 'block'; }
+    function closeFontModal() { document.getElementById('fontModal').style.display = 'none'; }
+
+    const GENERAL_SETTINGS_KEY = 'emailFormatterGeneralSettings';
+    const DEFAULT_GENERAL_SETTINGS = { systemTitle: 'Email Formatter - Production', autoClearMinutes: 3 };
+    let autoClearMinutes = DEFAULT_GENERAL_SETTINGS.autoClearMinutes;
+
+    function loadGeneralSettings() {
+      let stored = {};
+      try { stored = JSON.parse(localStorage.getItem(scopedKey(GENERAL_SETTINGS_KEY))) || {}; } catch { stored = {}; }
+      const systemTitle = stored.systemTitle || DEFAULT_GENERAL_SETTINGS.systemTitle;
+      autoClearMinutes = Number(stored.autoClearMinutes) > 0 ? Number(stored.autoClearMinutes) : DEFAULT_GENERAL_SETTINGS.autoClearMinutes;
+
+      document.getElementById('appTitle').textContent = systemTitle;
+      document.getElementById('systemTitleInput').value = systemTitle;
+      document.getElementById('autoClearMinutesInput').value = autoClearMinutes;
+    }
+
+    function saveGeneralSettings() {
+      const systemTitle = document.getElementById('systemTitleInput').value.trim() || DEFAULT_GENERAL_SETTINGS.systemTitle;
+      const minutesInput = Number(document.getElementById('autoClearMinutesInput').value);
+      autoClearMinutes = minutesInput > 0 ? minutesInput : DEFAULT_GENERAL_SETTINGS.autoClearMinutes;
+
+      document.getElementById('appTitle').textContent = systemTitle;
+      localStorage.setItem(scopedKey(GENERAL_SETTINGS_KEY), JSON.stringify({ systemTitle, autoClearMinutes }));
+    }
+
+    function openGeneralModal() { document.getElementById('generalModal').style.display = 'block'; }
+    function closeGeneralModal() { document.getElementById('generalModal').style.display = 'none'; }
+
+    const PHRASE_SETTINGS_KEY = 'emailFormatterPhraseSettings';
+    const phraseTextareaIds = ['spaceToUnderscore', 'spaceToDot', 'spaceToDash'];
+
+    function loadPhraseSettings() {
+      let stored = {};
+      try { stored = JSON.parse(localStorage.getItem(PHRASE_SETTINGS_KEY)) || {}; } catch { stored = {}; }
+      phraseTextareaIds.forEach(id => {
+        document.getElementById(id).value = stored[id] || '';
+      });
+    }
+
+    function savePhraseSettings() {
+      const data = {};
+      phraseTextareaIds.forEach(id => { data[id] = document.getElementById(id).value; });
+      localStorage.setItem(PHRASE_SETTINGS_KEY, JSON.stringify(data));
+    }
+
+    function openPhraseSettingsModal() { document.getElementById('phraseSettingsModal').style.display = 'block'; }
+    function closePhraseSettingsModal() { document.getElementById('phraseSettingsModal').style.display = 'none'; }
+
+    const DOMAIN_TYPO_SETTINGS_KEY = 'emailFormatterDomainTypoSettings';
+    const domainTypoTextareaIds = ['customDomainEndings', 'customUnderscoreTypos'];
+
+    function loadDomainTypoSettings() {
+      let stored = {};
+      try { stored = JSON.parse(localStorage.getItem(DOMAIN_TYPO_SETTINGS_KEY)) || {}; } catch { stored = {}; }
+      domainTypoTextareaIds.forEach(id => {
+        document.getElementById(id).value = stored[id] || '';
+      });
+    }
+
+    function saveDomainTypoSettings() {
+      const data = {};
+      domainTypoTextareaIds.forEach(id => { data[id] = document.getElementById(id).value; });
+      localStorage.setItem(DOMAIN_TYPO_SETTINGS_KEY, JSON.stringify(data));
+    }
+
+    function openDomainTypoModal() { document.getElementById('domainTypoModal').style.display = 'block'; }
+    function closeDomainTypoModal() { document.getElementById('domainTypoModal').style.display = 'none'; }
+
+    function parseSettingsList(textareaId) {
+      return document.getElementById(textareaId).value
+        .split(/\n|,/)
+        .map(s => s.trim())
+        .filter(Boolean);
+    }
+
+    function getCustomDomainEndings() {
+      return parseSettingsList('customDomainEndings').map(entry => {
+        const lower = entry.toLowerCase();
+        return lower.startsWith('.') ? lower : `.${lower}`;
+      });
+    }
+
+    function getCustomUnderscoreTypos() {
+      return parseSettingsList('customUnderscoreTypos');
+    }
+
+    function buildTypoRegex(word) {
+      const letters = word.replace(/\s+/g, '').toUpperCase().split('');
+      if (!letters.length) return null;
+      const core = letters.map(ch => ch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[\\s*+#\\r\\n]*');
+      return new RegExp(`\\(?["']?\\s*${core}\\s*["']?\\)?`, 'gi');
+    }
+
+    function applyCustomUnderscoreTypos(text) {
+      getCustomUnderscoreTypos().forEach(word => {
+        const regex = buildTypoRegex(word);
+        if (regex) text = text.replace(regex, '_');
+      });
+      return text;
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      applyAppearanceStyles(defaultStyles);
+
+      populateFontSelects();
+
+      document.getElementById('systemTitleInput').addEventListener('input', saveGeneralSettings);
+      document.getElementById('autoClearMinutesInput').addEventListener('input', saveGeneralSettings);
+
+      loadPhraseSettings();
+      phraseTextareaIds.forEach(id => {
+        document.getElementById(id).addEventListener('input', savePhraseSettings);
+      });
+
+      loadDomainTypoSettings();
+      domainTypoTextareaIds.forEach(id => {
+        document.getElementById(id).addEventListener('input', saveDomainTypoSettings);
+      });
+
+      loadAppearanceSettings();
+      loadFontSettings();
+      loadGeneralSettings();
+    });
+
+  </script>
+</body>
+
+</html>

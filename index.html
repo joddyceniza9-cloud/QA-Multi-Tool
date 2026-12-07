@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#eef1f5">
+  <title>Multi Tool</title>
+  <link rel="stylesheet" href="multi-tool.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">MT</span>
+      <span><span class="brand-name">Multi Tool</span><span class="brand-caption">Team workspace</span></span>
+    </div>
+    <button class="credits-trigger" id="openCredits" type="button" aria-label="View credits" aria-haspopup="dialog" title="Credits">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3.5 19v-1.5a5.5 5.5 0 0 1 11 0V19M16 5.5a3 3 0 0 1 0 5.8M16.5 13a5 5 0 0 1 4 4.9V19"/></svg>
+    </button>
+  </header>
+  <div class="sky-layer" aria-hidden="true">
+    <div class="sky-item sky-cloud" style="top:6%;animation-duration:140s;animation-delay:-30s"><svg width="150" height="50" viewBox="0 0 150 50"><g><rect x="14" y="24" width="122" height="20" rx="10"/><circle cx="46" cy="24" r="14"/><circle cx="76" cy="19" r="18"/><circle cx="106" cy="25" r="12"/></g></svg></div>
+    <div class="sky-item sky-cloud" style="top:30%;animation-duration:180s;animation-delay:-120s;transform:scale(.8)"><svg width="150" height="50" viewBox="0 0 150 50"><g><rect x="14" y="24" width="122" height="20" rx="10"/><circle cx="46" cy="24" r="14"/><circle cx="76" cy="19" r="18"/><circle cx="106" cy="25" r="12"/></g></svg></div>
+    <div class="sky-item sky-cloud" style="top:12%;animation-duration:210s;animation-delay:-70s"><svg width="110" height="38" viewBox="0 0 150 50"><g><rect x="14" y="24" width="122" height="20" rx="10"/><circle cx="46" cy="24" r="14"/><circle cx="76" cy="19" r="18"/><circle cx="106" cy="25" r="12"/></g></svg></div>
+    <div class="sky-item sky-bird" style="top:18%;animation-duration:55s;animation-delay:-10s"><svg width="24" height="14" viewBox="0 0 24 14"><path d="M1 10 Q8 7 15 8.2 L20 7.4 L16.4 9.4 L23 10.6 L16 11.4 Q8 13.4 1 10Z"/><circle cx="17" cy="8" r="2.2"/><path d="M19 7.4 L23 8.2 L19 9Z"/><path class="wing" d="M7 9 C9 3 13 0.5 17 0.5 C15 3.5 14 6.5 14 9.4Z"/></svg></div>
+    <div class="sky-item sky-bird" style="top:24%;animation-duration:55s;animation-delay:-8s"><svg width="17" height="10" viewBox="0 0 24 14" style="animation-delay:-.3s"><path d="M1 10 Q8 7 15 8.2 L20 7.4 L16.4 9.4 L23 10.6 L16 11.4 Q8 13.4 1 10Z"/><circle cx="17" cy="8" r="2.2"/><path d="M19 7.4 L23 8.2 L19 9Z"/><path class="wing" d="M7 9 C9 3 13 0.5 17 0.5 C15 3.5 14 6.5 14 9.4Z"/></svg></div>
+    <div class="sky-item sky-bird" style="top:10%;animation-duration:75s;animation-delay:-40s"><svg width="18" height="10" viewBox="0 0 24 14" style="animation-delay:-.5s"><path d="M1 10 Q8 7 15 8.2 L20 7.4 L16.4 9.4 L23 10.6 L16 11.4 Q8 13.4 1 10Z"/><circle cx="17" cy="8" r="2.2"/><path d="M19 7.4 L23 8.2 L19 9Z"/><path class="wing" d="M7 9 C9 3 13 0.5 17 0.5 C15 3.5 14 6.5 14 9.4Z"/></svg></div>
+  </div>
+  <main class="home-main">
+    <p class="eyebrow">Your team workspace</p>
+    <h1>Welcome to Multi Tool</h1>
+    <p class="home-intro">Select your team to access the tools you need for your daily work.</p>
+    <div class="ocean-hero" role="img" aria-label="Ocean Network Express container ship sailing across the ocean">
+      <svg viewBox="0 0 1000 220" preserveAspectRatio="xMidYMax slice" aria-hidden="true" style="overflow:visible">
+        <g class="oh-globe"><circle cx="900" cy="60" r="26" fill="none" stroke="#9fb6cf" stroke-width="1.5"/><ellipse cx="900" cy="60" rx="11" ry="26" fill="none" stroke="#9fb6cf" stroke-width="1.2"/><path d="M874 60h52M878 48h44M878 72h44" stroke="#9fb6cf" stroke-width="1.2"/></g>
+        <g class="oh-route"><path d="M150 40q250 -60 700 10" fill="none" stroke="#c4d3e3" stroke-width="2" stroke-dasharray="6 8"/></g>
+        <g transform="translate(0 75) scale(.6) translate(0 0)" style="transform-origin:0 0"><g class="oh-ship">
+          <path d="M120 150h520l-34 38H156z" fill="#1e3a5f"/>
+          <rect x="120" y="144" width="520" height="8" fill="#14283f"/>
+          <rect x="130" y="118" width="46" height="26" fill="#e11d74"/><rect x="178" y="118" width="46" height="26" fill="#1e3a5f"/><rect x="226" y="118" width="46" height="26" fill="#e11d74"/><rect x="274" y="118" width="46" height="26" fill="#52718f"/><rect x="322" y="118" width="46" height="26" fill="#e11d74"/><rect x="370" y="118" width="46" height="26" fill="#1e3a5f"/><rect x="418" y="118" width="46" height="26" fill="#e11d74"/><rect x="466" y="118" width="46" height="26" fill="#52718f"/>
+          <rect x="154" y="92" width="46" height="26" fill="#52718f"/><rect x="202" y="92" width="46" height="26" fill="#e11d74"/><rect x="250" y="92" width="46" height="26" fill="#1e3a5f"/><rect x="346" y="92" width="46" height="26" fill="#e11d74"/><rect x="394" y="92" width="46" height="26" fill="#52718f"/>
+          <rect x="532" y="84" width="76" height="60" rx="3" fill="#f8fafc" stroke="#1e3a5f" stroke-width="2"/>
+          <rect x="544" y="96" width="52" height="8" fill="#1e3a5f"/><rect x="544" y="112" width="52" height="8" fill="#1e3a5f"/>
+          <rect x="556" y="60" width="28" height="24" fill="#e11d74"/>
+          <text x="318" y="176" fill="#fff" font-size="16" font-weight="800" letter-spacing="3" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif">ONE</text>
+        </g></g>
+        <path class="oh-wave w1" d="M0 190q50 -16 100 0t100 0t100 0t100 0t100 0t100 0t100 0t100 0t100 0t100 0t100 0t100 0V220H0z" fill="#9fb6cf" opacity=".55"/>
+        <path class="oh-wave w2" d="M0 200q50 -14 100 0t100 0t100 0t100 0t100 0t100 0t100 0t100 0t100 0t100 0t100 0t100 0V220H0z" fill="#52718f" opacity=".75"/>
+        <path class="oh-wave w3" d="M0 210q50 -10 100 0t100 0t100 0t100 0t100 0t100 0t100 0t100 0t100 0t100 0t100 0t100 0V220H0z" fill="#1e3a5f"/>
+      </svg>
+      <div class="oh-caption"><strong>Ocean Network Express</strong><span>Connecting the world through global container logistics</span></div>
+    </div>
+    <nav class="teams" aria-label="Pumili ng team">
+      <a class="team-link" href="export.html" target="multi-tool-export">
+        <span class="team-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m-4 4 4-4 4 4M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></span>
+        <span class="team-name">Export</span>
+        <span class="team-description">Compare and format your export information.</span>
+        <span class="team-action">Open workspace &rarr;</span>
+      </a>
+      <a class="team-link" href="import.html" target="multi-tool-import">
+        <span class="team-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12m-4-4 4 4 4-4M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></span>
+        <span class="team-name">Import</span>
+        <span class="team-description">Find and highlight information in documents.</span>
+        <span class="team-action">Open workspace &rarr;</span>
+      </a>
+      <a class="team-link" href="booking.html" target="multi-tool-booking">
+        <span class="team-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4m8-4v4M4 10h16m-12 4h3m-3 3h7"/></svg></span>
+        <span class="team-name">Booking</span>
+        <span class="team-description">Review and verify booking documents.</span>
+        <span class="team-action">Open workspace &rarr;</span>
+      </a>
+    </nav>
+  </main>
+  <dialog class="credits-dialog" id="creditsDialog" aria-labelledby="creditsTitle" aria-describedby="creditsIntro">
+    <div class="credits-header">
+      <div>
+        <p class="eyebrow">Multi Tool</p>
+        <h2 id="creditsTitle">Credits</h2>
+        <p id="creditsIntro">Recognizing the people responsible for creating and enhancing these tools.</p>
+      </div>
+      <form method="dialog">
+        <button class="credits-close" type="submit" aria-label="Close credits" title="Close">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </form>
+    </div>
+    <div class="credits-grid">
+      <section class="credits-card">
+        <h3>Diffchecker</h3>
+        <p class="credits-role">Responsible</p>
+        <ul><li>Joddy Boy Ceniza</li><li>Gian Ryel Velasco</li></ul>
+      </section>
+      <section class="credits-card">
+        <h3>Files Diffchecker</h3>
+        <p class="credits-role">Responsible</p>
+        <ul><li>Joddy Boy Ceniza</li></ul>
+      </section>
+      <section class="credits-card">
+        <h3>Email Formatter</h3>
+        <p class="credits-role">Responsible</p>
+        <ul><li>Joddy Boy Ceniza</li></ul>
+      </section>
+      <section class="credits-card">
+        <h3>CNPJ Formatter</h3>
+        <p class="credits-role">Responsible</p>
+        <ul><li>Joddy Boy Ceniza</li></ul>
+      </section>
+      <section class="credits-card">
+        <h3>Word Finder</h3>
+        <p class="credits-role">Responsible</p>
+        <ul><li>Joddy Boy Ceniza</li><li>Ericka Franz Dela Cruz</li></ul>
+      </section>
+      <section class="credits-card">
+        <h3>Booking Comparison and Verification Tool</h3>
+        <p class="credits-role">Responsible</p>
+        <ul><li>Johnson Samortin</li></ul>
+      </section>
+      <section class="credits-card">
+        <h3>Piece Counting</h3>
+        <p class="credits-role">Responsible</p>
+        <ul><li>Gian Ryel Velasco</li><li>Joddy Boy Ceniza</li></ul>
+      </section>
+      <section class="credits-card">
+        <h3>Payer Validator</h3>
+        <p class="credits-role">Responsible</p>
+        <ul><li>Joddy Boy Ceniza</li><li>Gian Ryel Velasco</li></ul>
+      </section>
+    </div>
+  </dialog>
+  <script>
+    const creditsDialog = document.getElementById('creditsDialog');
+    document.getElementById('openCredits').addEventListener('click', () => {
+      creditsDialog.showModal();
+    });
+    creditsDialog.addEventListener('keydown', event => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        creditsDialog.close();
+      }
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Piece Counting</title>
+  <link rel="stylesheet" href="piece-counting.css">
+  <link rel="stylesheet" href="settings-interactions.css">
+  <script defer src="piece-counting.js"></script>
+  <script defer src="settings-interactions.js"></script>
+</head>
+<body>
+  <main>
+    <header class="header">
+      <h1 class="tool-title">Piece Counting</h1>
+      <div class="totals-inputs">
+        <label>Total Outer PKG <input id="outerTotal" type="text" inputmode="decimal" placeholder="0" autocomplete="off" aria-describedby="outerTally"></label>
+        <label>Total Piece Count <input id="pieceTotal" type="text" inputmode="decimal" placeholder="0" autocomplete="off" aria-describedby="pieceTally"></label>
+      </div>
+    </header>
+    <div class="panels">
+      <section class="panel" aria-labelledby="packageHeading">
+        <h2 id="packageHeading">Total Package &amp; Code</h2>
+        <div class="column-headings"><span>No. of Packages</span><span>Package Name</span></div>
+        <div class="rows-scroll"><div id="packageRows"></div></div>
+        <div class="actions">
+          <button type="button" class="add" id="addPackage">+ Add Row</button>
+          <button type="button" class="clear" id="clearPackages">Clear Table</button>
+        </div>
+        <p id="packageStatus" class="status" role="status" aria-live="polite"></p>
+        <div class="summary package-summary">
+          <div><span>Total</span><strong id="packageTotal">0</strong></div>
+          <div><span>Package Name</span><strong id="packageName">—</strong></div>
+          <div><span>Code</span><strong id="packageCode">—</strong></div>
+        </div>
+      </section>
+      <section class="panel" aria-labelledby="prorateHeading">
+        <h2 id="prorateHeading">Pro Rate Calculator</h2>
+        <div class="column-headings"><span>Total PKG per CNTR (Input)</span><span>Prorate (Result)</span></div>
+        <div class="rows-scroll"><div id="containerRows"></div></div>
+        <div class="actions">
+          <button type="button" class="add" id="addContainer">+ Add Row</button>
+          <button type="button" class="clear" id="clearContainers">Clear Table</button>
+        </div>
+        <p id="roundingStatus" class="hint" role="status" aria-live="polite"></p>
+        <div class="summary result-summary">
+          <div id="prorateTotalBox"><span>Total</span><strong id="prorateTotal">0.00</strong></div>
+          <div class="remarks" aria-live="polite">
+            <p id="outerTally"></p>
+            <p id="pieceTally"></p>
+          </div>
+        </div>
+      </section>
+    </div>
+    <datalist id="packageOptions"></datalist>
+  </main>
+  <button class="settings-icon" id="openSettingsButton" type="button" aria-label="Open Settings" title="Open Settings" aria-controls="settingsMenu" aria-expanded="false">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06-.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+  </button>
+  <div class="settings-menu" id="settingsMenu" data-drag-window hidden>
+    <div class="settings-menu-title" data-drag-handle>Settings</div>
+    <button type="button" data-open-settings="general">General Settings</button>
+    <button type="button" data-open-settings="appearance">Appearance Settings</button>
+    <button type="button" data-open-settings="font">Font Settings</button>
+    <button type="button" id="closeSettingsMenu">Close</button>
+  </div>
+  <div id="countdown" hidden title="Drag to move the auto-clear timer" aria-label="Auto-clear countdown"></div>
+  <p id="settingsStatus" class="visually-hidden" role="status" aria-live="polite"></p>
+
+  <dialog id="generalSettingsDialog" data-drag-window aria-labelledby="generalSettingsHeading">
+    <form id="generalSettingsForm" data-settings-section="general">
+      <h2 id="generalSettingsHeading" data-drag-handle>General Settings</h2>
+      <div class="settings-grid">
+        <label>Starting rows per table
+          <input name="rows" type="number" min="1" max="50" step="1" required>
+        </label>
+        <label>Auto-clear time (minutes)
+          <input name="minutes" type="number" min="0.1" max="1440" step="0.1" required>
+        </label>
+      </div>
+      <p class="settings-error" role="alert"></p>
+      <div class="settings-actions">
+        <button type="submit">Save Settings</button>
+        <button type="button" data-reset-settings>Reset Defaults</button>
+        <button type="button" data-close-settings>Cancel</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="appearanceSettingsDialog" data-drag-window aria-labelledby="appearanceSettingsHeading">
+    <form id="appearanceSettingsForm" data-settings-section="appearance">
+      <h2 id="appearanceSettingsHeading" data-drag-handle>Appearance Settings</h2>
+      <div class="settings-grid">
+        <label>Background color <input name="bodyBg" type="color"></label>
+        <label>Title color <input name="headingColor" type="color"></label>
+        <label>Label color <input name="labelColor" type="color"></label>
+        <label>Panel color <input name="panelBg" type="color"></label>
+        <label>Text box color <input name="textboxBg" type="color"></label>
+        <label>Text box text color <input name="textboxText" type="color"></label>
+      </div>
+      <p class="settings-error" role="alert"></p>
+      <div class="settings-actions">
+        <button type="submit">Save Settings</button>
+        <button type="button" data-reset-settings>Reset Defaults</button>
+        <button type="button" data-close-settings>Cancel</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="fontSettingsDialog" data-drag-window aria-labelledby="fontSettingsHeading">
+    <form id="fontSettingsForm" data-settings-section="font">
+      <h2 id="fontSettingsHeading" data-drag-handle>Font Settings</h2>
+      <div class="settings-grid">
+        <label>Text size (px)
+          <input name="textSize" type="number" min="10" max="48" step="1" required>
+        </label>
+        <label>Title size (px)
+          <input name="headingSize" type="number" min="16" max="72" step="1" required>
+        </label>
+        <label>Font
+          <select name="font">
+            <option value="Arial, Helvetica, sans-serif">Arial</option>
+            <option value="'Segoe UI', sans-serif">Segoe UI</option>
+            <option value="Verdana, sans-serif">Verdana</option>
+            <option value="Georgia, serif">Georgia</option>
+            <option value="'Courier New', monospace">Courier New</option>
+          </select>
+        </label>
+      </div>
+      <p class="settings-error" role="alert"></p>
+      <div class="settings-actions">
+        <button type="submit">Save Settings</button>
+        <button type="button" data-reset-settings>Reset Defaults</button>
+        <button type="button" data-close-settings>Cancel</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>

@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Export - Multi Tool</title>
+  <link rel="stylesheet" href="multi-tool.css">
+</head>
+<body class="workspace-page">
+  <header class="topbar" id="workspaceTopbar">
+    <a class="home-link" href="index.html" aria-label="Bumalik sa Multi Tool home">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5M5 9v11h14V9M9 20v-6h6v6"/></svg>
+      Home
+    </a>
+    <div class="brand"><span class="brand-mark" aria-hidden="true">MT</span><span><span class="brand-name">Multi Tool</span><span class="brand-caption">Team workspace</span></span></div>
+  </header>
+  <main class="workspace-main">
+    <div class="workspace-heading" id="workspaceHeading"><div><h1>Export</h1><p>Select a tool to get started.</p></div></div>
+    <div class="workspace-controls">
+      <div class="active-tool-name" aria-live="polite"></div>
+      <nav class="tool-tabs" id="workspaceTabs" aria-label="Export webtools">
+        <button class="tool-tab" type="button" data-tool="diffchecker" aria-pressed="false">Diffchecker</button>
+        <button class="tool-tab" type="button" data-tool="filesDiffchecker" aria-pressed="false">Files Diffchecker</button>
+        <button class="tool-tab" type="button" data-tool="payerValidator" aria-pressed="false">Payer Validator</button>
+        <button class="tool-tab" type="button" data-tool="emailFormatter" aria-pressed="false">Email Formatter</button>
+        <button class="tool-tab" type="button" data-tool="cnpjFormatter" aria-pressed="false">CNPJ Formatter</button>
+        <button class="tool-tab" type="button" data-tool="pieceCounting" aria-pressed="false">Piece Counting</button>
+      </nav>
+      <button class="workspace-toggle" type="button" aria-expanded="true" aria-controls="workspaceTopbar workspaceHeading workspaceTabs">
+        <span>Hide navigation</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg>
+      </button>
+    </div>
+    <section class="tool-content" aria-label="Tool Content">
+      <div class="empty-state" id="emptyState">
+        <span class="empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 13h8m-8 3h5"/></svg></span>
+        <strong>Select a tool</strong><p>Choose an Export tool above to open your workspace.</p>
+      </div>
+      <iframe class="tool-frame" id="diffcheckerFrame" title="Diffchecker" aria-hidden="true" src="diffchecker.html"></iframe>
+      <iframe class="tool-frame" id="filesDiffcheckerFrame" title="Files Diffchecker" aria-hidden="true" data-src="files-diffchecker.html"></iframe>
+      <iframe class="tool-frame" id="payerValidatorFrame" title="Payer Validator" aria-hidden="true" data-src="payer-validator.html"></iframe>
+      <iframe class="tool-frame" id="emailFormatterFrame" title="Email Formatter" aria-hidden="true" src="email-formatter.html"></iframe>
+      <iframe class="tool-frame" id="cnpjFormatterFrame" title="CNPJ Formatter" aria-hidden="true" src="cnpj-formatter.html"></iframe>
+      <iframe class="tool-frame" id="pieceCountingFrame" title="Piece Counting" aria-hidden="true" data-src="piece-counting.html"></iframe>
+    </section>
+  </main>
+  <script>
+    const emptyState = document.getElementById('emptyState');
+    const frames = {
+      diffchecker: document.getElementById('diffcheckerFrame'),
+      filesDiffchecker: document.getElementById('filesDiffcheckerFrame'),
+      payerValidator: document.getElementById('payerValidatorFrame'),
+      emailFormatter: document.getElementById('emailFormatterFrame'),
+      cnpjFormatter: document.getElementById('cnpjFormatterFrame'),
+      pieceCounting: document.getElementById('pieceCountingFrame')
+    };
+    document.querySelectorAll('.tool-tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        emptyState.hidden = true;
+        Object.entries(frames).forEach(([name, frame]) => {
+          const active = name === tab.dataset.tool;
+          if (active && frame.dataset.src && !frame.hasAttribute('src')) frame.src = frame.dataset.src;
+          frame.classList.toggle('is-active', active);
+          frame.setAttribute('aria-hidden', String(!active));
+        });
+        document.querySelectorAll('.tool-tab').forEach(item => {
+          item.setAttribute('aria-pressed', String(item === tab));
+        });
+      });
+    });
+  </script>
+  <script src="workspace-navigation.js"></script>
+</body>
+</html>
