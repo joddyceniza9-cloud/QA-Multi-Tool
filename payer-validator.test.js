@@ -65,3 +65,24 @@ test('compares the Opus name beside each party label with the ESI Name field', (
   assert.match(byId['name-consignee'].note, /"CO\.,?" vs "KOREA"|KOREA/);
   assert.equal(byId['name-notify'].status, 'missing');
 });
+
+test('notify "SAME AS CONSIGNEE" compares Opus notify against Opus consignee', () => {
+  const same = core.validate({ customer: {
+    consignee: { opusName: 'ACME TRADING LTD', name: 'ACME TRADING LIMITED' },
+    notify: { opusName: 'Acme Trading Ltd.', name: 'SAME AS CONSIGNEE' }
+  } }).find(r => r.id === 'name-notify');
+  assert.equal(same.status, 'match');
+  const diff = core.validate({ customer: {
+    consignee: { opusName: 'ACME TRADING LTD', name: 'ACME TRADING LIMITED' },
+    notify: { opusName: 'BETA LOGISTICS CO', name: 'SAME AS CONSIGNEE' }
+  } }).find(r => r.id === 'name-notify');
+  assert.equal(diff.status, 'mismatch');
+});
+
+test('charge payers ignore weight/CMDT codes above the header and the US badge row', () => {
+  const w = (text, x, y) => ({ text, x0: x, y0: y, x1: x + 40, y1: y + 9 });
+  const out = core.extractCharge([w('4374000', 130, 165), w('999087', 720, 207), w('Prepaid', 166, 582), w('Collect', 601, 582), w('3rd', 1068, 582),
+    w('US', 604, 658), w('108344', 655, 658), w('JP', 172, 658), w('106467', 223, 658)]);
+  assert.equal(out.prepaid.code, '106467');
+  assert.equal(out.collect.code, '108344');
+});
