@@ -142,8 +142,20 @@
       : comparison.status === 'match'
         ? { ...comparison, note: `Opus System B/L Customer matches ESI Image${/abbreviation/.test(comparison.note) ? ' (abbreviation difference only)' : ''}.` }
         : comparison;
+    const sameAsConsignee = party => /\bsame\s*as\s*c[o0]ns?[il1]gnee\b/i.test(String((party && party.name) || '')) || /\bsame\s*as\s*cnee\b/i.test(String((party && party.name) || ''));
     parties.forEach(([key, label]) => {
       const party = customer[key] || {};
+      if (key === 'notify' && sameAsConsignee(party)) {
+        const consignee = customer.consignee || {};
+        const comparison = compareNames(party.opusName, consignee.opusName);
+        const note = comparison.status === 'match'
+          ? 'ESI Image says SAME AS CONSIGNEE; Notify Opus System B/L Customer matches Consignee Opus System B/L Customer.'
+          : comparison.status === 'mismatch'
+            ? `ESI Image says SAME AS CONSIGNEE, but Notify and Consignee Opus System B/L Customer differ. ${comparison.note}`
+            : comparison.note;
+        results.push({ id: 'name-notify', group: 'Customer Tab', label: `${label} name`, ...comparison, note, sameAs: true });
+        return;
+      }
       results.push({ id: `name-${key}`, group: 'Customer Tab', label: `${label} name`, ...describe(compareNames(party.opusName, party.name)) });
     });
     (customer.alsoNotify || []).forEach((party, i) => {
@@ -292,18 +304,26 @@
     const words = prepareWords(rawWords);
     const result = {};
     // Payer codes are 6 digits; country badges are often unreadable, so the code alone identifies the payer.
-    const amountWords = words.filter(word => /^(total|usd|uso|usb|us|krw|jpy|eur|cny)$/i.test(word.text));
-    // Invoice amounts such as 1,640.00 can be read as a 6-digit number, so numbers beside "Total"/currency are not payer codes.
-    const codes = words.filter(word => /^\d{6,7}$/.test(word.text) && !amountWords.some(item => Math.abs(centerY(item) - centerY(word)) < Math.max(14, height(word) * 1.2)));
-    if (!codes.length) return result;
+    // Invoice totals can be read as a 6-digit number, so numbers on the same row as "Total"/USD are not payer codes. The "US" country badge is not a currency here.
+    const amountWords = words.filter(word => /^(total|usd|uso|usb|krw|jpy|eur|cny)$/i.test(word.text));
     const find = pattern => words.filter(word => pattern.test(word.text)).sort((a, b) => b.y0 - a.y0)[0];
     const prepaid = find(/^pre?pai?d$/i);
     const collect = find(/^(collect|oflect|c[o0]llect)$/i);
     const third = find(/^3rd$/i);
+    // Weight and CMDT code fields (6-7 digits) sit above the Prepaid/Collect section, so only codes below its header count.
+    const headerY = Math.min(...[prepaid, collect, third].filter(Boolean).map(word => word.y1));
+    const codes = words.filter(word => /^\d{6,7}$/.test(word.text.replace(/^[^0-9]+|[^0-9]+$/g, '')) && !amountWords.some(item => Math.abs(centerY(item) - centerY(word)) < Math.max(14, height(word) * 1.2)) &&
+      (!Number.isFinite(headerY) || word.y0 > headerY));
+    if (!codes.length) return result;
     const center = word => (word.x0 + word.x1) / 2;
     const left = Math.min(...words.map(word => word.x0));
     const right = Math.max(...words.map(word => word.x1));
-    const split = prepaid && collect ? (center(prepaid) + center(collect)) / 2 : (left + right) / 2;
+    const columnWidth = third && collect ? center(third) - center(collect) : prepaid && collect ? center(collect) - center(prepaid) : 0;
+    // Prepaid, Collect and 3rd Party are equal-width columns, so any two readable headers locate the boundaries.
+    const split = prepaid && collect ? (center(prepaid) + center(collect)) / 2
+      : collect && columnWidth ? center(collect) - columnWidth / 2
+      : prepaid && third ? (center(prepaid) + center(third)) / 2 - (center(third) - center(prepaid)) / 4
+      : (left + right) / 2;
     const limit = third ? (center(collect || third) + center(third)) / 2 : Infinity;
     const pick = list => list.sort((a, b) => centerY(b) - centerY(a) || a.x0 - b.x0)[0];
     const build = code => {
