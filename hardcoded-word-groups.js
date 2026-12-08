@@ -499,5 +499,5 @@ FREISTELLEN`)
     return groups.filter(group => enabled.includes(group.id)).map(({ id, name, color }) => ({ id, name, color }));
   }
   window.hardcodedWordGroups = { find, combine, mount, bindHover, enabledGroups,
-    hasEnabled: () => enabledGroups().length > 0 };
+    hasEnabled: () => enabledGroups().length > 0 || readEnabled().includes('sanctions') };
 })();
