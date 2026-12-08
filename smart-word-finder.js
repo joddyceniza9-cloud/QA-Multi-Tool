@@ -80,10 +80,7 @@
               swatch.className = 'swatch';
               swatch.style.backgroundColor = info.color;
               title.append(swatch, document.createTextNode(`${match.text} · ${info.groupName}`));
-              const detail = document.createElement('span');
-              detail.className = 'word-detail';
-              detail.textContent = `${textarea.id === 'original' ? 'Original' : 'Changed'} · Line ${lineNumber + 1}: ${line}`;
-              button.append(title, detail);
+              button.append(title);
               button.addEventListener('click', () => focusMatch(match));
               fragment.appendChild(button);
             }
