@@ -85,8 +85,9 @@
     }
     .cut-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px; }
     .cut-note { margin: 0 0 10px; color: #64748b; font-size: 12px; }
+    .options input[type="text"].wide-input { width: 150px; }
     .options { margin-top: 14px; color: var(--label-color); font-size: var(--text-size); font-weight: 600; text-align: center; }
-    .options input[type="number"], .cut-box input[type="number"] {
+    .options input[type="number"], .options input[type="text"], .cut-box input[type="number"] {
       width: 78px;
       padding: 5px 6px;
       border: 1px solid #ccc;
@@ -288,7 +289,8 @@
       <div class="options">
         Create an empty line after every
         <input type="number" id="lineLimit" min="1" aria-label="Empty line after every number of non-empty lines">
-        non-empty line(s).
+        non-empty line(s) or before every
+        <input type="text" id="breakBefore" class="wide-input" placeholder="e.g. ONEU, MSS" aria-label="Empty line before every line starting with (comma separated)">
       </div>
       <div class="buttons">
         <button class="action" id="submitButton" type="button">SUBMIT</button>
@@ -420,6 +422,7 @@
       const removeBox = $('removeBox');
       const result = $('resultText');
       const lineLimit = $('lineLimit');
+      const breakBefore = $('breakBefore');
       const cutCount = $('cutCount');
       const cutDetected = $('cutDetected');
       const cutSizes = $('cutSizes');
@@ -498,6 +501,7 @@
         removeBox.value = '';
         result.value = '';
         lineLimit.value = '';
+        breakBefore.value = '';
         cutCount.value = '';
         cutDetected.value = '';
         renderCutSizes();
@@ -563,7 +567,8 @@
           removeBox: removeBox.value,
           removeWords: settings.removeTextEnabled ? currentWords() : [],
           cut: cutRule(),
-          lineLimit: Number(lineLimit.value) || 0
+          lineLimit: Number(lineLimit.value) || 0,
+          breakBefore: breakBefore.value
         });
         result.value = formatted.text;
         status.textContent = formatted.warning;
