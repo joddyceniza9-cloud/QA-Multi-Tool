@@ -33,7 +33,7 @@
     return { active: true, detected, sizes };
   }
 
-  function format({ text = '', removeBox = '', removeWords = [], cut = null, lineLimit = 0 }) {
+  function format({ text = '', removeBox = '', removeWords = [], cut = null, lineLimit = 0, breakBefore = '' }) {
     let raw = text.replace(/\u00A0/g, ' ');
     removeBox.split('\n').forEach(target => {
       const exact = target.replace(/\u00A0/g, ' ').trim();
@@ -44,6 +44,7 @@
       .forEach(word => { raw = raw.replace(wordPattern(word), ' '); });
 
     const rule = validateCut(cut);
+    const prefixes = String(breakBefore || '').split(',').map(item => item.trim().toUpperCase()).filter(Boolean);
     const output = [];
     let nonEmpty = 0;
     raw.split('\n').forEach(line => {
@@ -59,9 +60,17 @@
           pieces.push(token);
         }
         pieces.forEach(piece => {
+          const upper = piece.toUpperCase();
+          if (output.length && output[output.length - 1] !== '' && prefixes.some(prefix => upper.startsWith(prefix))) {
+            output.push('');
+            nonEmpty = 0;
+          }
           output.push(piece);
           nonEmpty++;
-          if (lineLimit > 0 && nonEmpty % lineLimit === 0) output.push('');
+          if (lineLimit > 0 && nonEmpty >= lineLimit) {
+            output.push('');
+            nonEmpty = 0;
+          }
         });
       });
     });
