@@ -24,6 +24,7 @@
         <button class="tool-tab" type="button" data-tool="emailFormatter" aria-pressed="false">Email Formatter</button>
         <button class="tool-tab" type="button" data-tool="cnpjFormatter" aria-pressed="false">CNPJ Formatter</button>
         <button class="tool-tab" type="button" data-tool="pieceCounting" aria-pressed="false">Piece Counting</button>
+        <button class="tool-tab" type="button" data-tool="sealFormatter" aria-pressed="false">Seal Formatter (PE Export)</button>
       </nav>
       <button class="workspace-toggle" type="button" aria-expanded="true" aria-controls="workspaceTopbar workspaceHeading workspaceTabs">
         <span>Hide navigation</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg>
@@ -39,6 +40,7 @@
       <iframe class="tool-frame" id="emailFormatterFrame" title="Email Formatter" aria-hidden="true" src="email-formatter.html"></iframe>
       <iframe class="tool-frame" id="cnpjFormatterFrame" title="CNPJ Formatter" aria-hidden="true" src="cnpj-formatter.html"></iframe>
       <iframe class="tool-frame" id="pieceCountingFrame" title="Piece Counting" aria-hidden="true" data-src="piece-counting.html"></iframe>
+      <iframe class="tool-frame" id="sealFormatterFrame" title="Seal Formatter (PE Export)" aria-hidden="true" src="seal-formatter.html"></iframe>
     </section>
   </main>
   <script>
@@ -48,7 +50,8 @@
       filesDiffchecker: document.getElementById('filesDiffcheckerFrame'),
       emailFormatter: document.getElementById('emailFormatterFrame'),
       cnpjFormatter: document.getElementById('cnpjFormatterFrame'),
-      pieceCounting: document.getElementById('pieceCountingFrame')
+      pieceCounting: document.getElementById('pieceCountingFrame'),
+      sealFormatter: document.getElementById('sealFormatterFrame')
     };
     document.querySelectorAll('.tool-tab').forEach(tab => {
       tab.addEventListener('click', () => {
