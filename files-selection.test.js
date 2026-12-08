@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { select } = require('./files-selection.js');
+const { select, labelPosition } = require('./files-selection.js');
 
 function word(text, x = 0) {
   const characters = Array.from(text, (char, index) => ({
@@ -32,4 +32,14 @@ test('handles separately positioned characters and missing OCR character bounds'
   assert.deepEqual(partial.words, []);
   assert.equal(partial.uncertain, true);
   assert.equal(select([ocrWord], { x: 7, y: 0, width: 1, height: 3 }).uncertain, false);
+});
+
+test('places box labels outside the selection, including near page edges', () => {
+  const box = { x: 0.9, y: 0.2, width: 0.08, height: 0.1 };
+  assert.deepEqual(labelPosition(box, 100, 100, 20, 10), { x: 80, y: 10 });
+  assert.deepEqual(labelPosition({ ...box, y: 0.03 }, 100, 100, 20, 10), { x: 80, y: 13 });
+  const fullHeight = labelPosition({ ...box, y: 0, height: 1 }, 100, 100, 20, 10);
+  assert.deepEqual(fullHeight, { x: 70, y: 0 });
+  assert.deepEqual(labelPosition({ x: 0, y: 0, width: 0.4, height: 1 }, 100, 100, 20, 10), { x: 40, y: 0 });
+  assert.equal(labelPosition({ x: 0, y: 0, width: 1, height: 1 }, 100, 100, 20, 10).y, -10);
 });
