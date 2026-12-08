@@ -12,6 +12,18 @@ function find(text, groups = []) {
   return buildWordFinderSearch(groups, false).find(text);
 }
 
+test('results stay grouped, with all sanctions and overlapping sanctions groups last', () => {
+  const match = (groupId, text) => ({ info: { groupId }, text });
+  const groups = groupWordFinderMatches([
+    match('sanctions:2', 's1'), match('a', 'a1'), match('b', 'b1'),
+    match('a', 'a2'), match('b+sanctions:3', 'overlap'), match('sanctions:2', 's2')
+  ]);
+  assert.deepEqual(groups.map(group => group.map(item => item.text)), [
+    ['a1', 'a2'], ['b1'], ['s1', 's2'], ['overlap']
+  ]);
+  assert.deepEqual(groupWordFinderMatches([]), []);
+});
+
 test('filtering before combining keeps unrelated matching groups outside restricted fields', () => {
   enabled = ['japan-prohibited', 'japan-st001'];
   const search = buildWordFinderSearch([{ id: 'custom', name: 'Custom', color: '#fde047', keywords: 'TRANSHIPMENT' }], false);
@@ -159,6 +171,7 @@ test('sanctions mappings are opt-in, preserve groups, and match document text', 
   enabled = [];
   assert.equal(find('North Korea').length, 0);
   enabled = ['sanctions'];
+  assert.equal(buildWordFinderSearch([], false).hasTerms, true);
   const [country] = find('NORTH\n KOREA');
   assert.equal(country.text, 'NORTH\n KOREA');
   assert.equal(country.info.groupName, 'Sanction - Stop Process');
