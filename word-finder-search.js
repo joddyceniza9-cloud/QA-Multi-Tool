@@ -22,7 +22,7 @@ window.buildWordFinderSearch = function buildWordFinderSearch(groups, wholeWord)
   return {
     entries, entryByLower, regex,
     hasTerms: Boolean(regex) || hardcodedEnabled,
-    find(text) {
+    find(text, includeMatch = () => true) {
       const matches = [];
       if (regex) {
         regex.lastIndex = 0;
@@ -32,7 +32,7 @@ window.buildWordFinderSearch = function buildWordFinderSearch(groups, wholeWord)
             info: entryByLower.get(match[0].toLowerCase()) });
         }
       }
-      return window.hardcodedWordGroups.combine(text, matches.concat(window.hardcodedWordGroups.find(text)));
+      return window.hardcodedWordGroups.combine(text, matches.concat(window.hardcodedWordGroups.find(text)).filter(includeMatch));
     }
   };
 };
