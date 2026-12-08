@@ -19,6 +19,7 @@
   <script defer src="files-selection.js"></script>
   <script defer src="files-word-fields.js"></script>
   <script defer src="files-word-color.js"></script>
+  <script defer src="files-word-font.js"></script>
   <script defer src="files-diffchecker.js"></script>
   <script>
     window.addEventListener('error', event => {
@@ -167,6 +168,7 @@
       <p>These groups and the whole-word setting are shared by Export Diffchecker and Files Diffchecker.</p>
       <p>In Files Diffchecker, the Japan Export groups check the specified fields on recognized two-page ESI and draft layouts, including continuation fields. Other layouts are scanned in full. If an ESI or draft is recognized but its fields cannot be verified, the check is skipped with a warning.</p>
       <p>Word Finder excludes red and blue text on the draft. Check the warning if a matched word's color cannot be verified.</p>
+      <p>Word Finder excludes bold text on recognized ESI documents. If a matched word's font weight cannot be verified, it is skipped with a warning.</p>
       <label class="check-label"><input type="checkbox" id="wholeWord"> Match whole words only</label>
       <div id="wordGroups"></div>
       <button type="button" id="addWordGroup" class="secondary">Add Color Group</button>
