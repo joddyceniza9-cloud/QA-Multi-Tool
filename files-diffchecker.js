@@ -759,6 +759,9 @@
       context.drawImage(image, 0, 0, canvas.width, canvas.height);
       source.words = await recognize(canvas, () => side.version === version);
       if (side.version !== version) return;
+      if (side.name === 'changed') source.words.forEach(word => {
+        word.finderInk = wordInk(canvas, word);
+      });
       source.state = 'ready';
       if (side.annotations.some(annotation => annotation.source === source)) {
         invalidateResults();
@@ -1408,7 +1411,8 @@
           x: item.x + context.measureText(line.slice(0, match.index)).width / page.baseWidth,
           y: item.y + index * item.size * 1.2 / page.baseHeight,
           width: context.measureText(match[0]).width / page.baseWidth,
-          height: item.size * 1.2 / page.baseHeight, characters
+          height: item.size * 1.2 / page.baseHeight, characters,
+          finderInk: window.filesWordColor.fromHex(item.color)
         });
       }
     });
@@ -1431,6 +1435,14 @@
     if (!page) return { lines: [], uncertain: false };
     const selection = window.filesSelection.select(pageWordGroups(side, page, false).flat(), box);
     return { lines: linesFromWords(selection.words), uncertain: selection.uncertain };
+  }
+  function wordInk(canvas, word) {
+    try {
+      return window.filesWordColor.fromCanvas(canvas, word);
+    } catch (error) {
+      console.error('Could not inspect draft text color:', error);
+      return 'unknown';
+    }
   }
   function focusBounds(side, page, words) {
     Object.values(sides).forEach(item => item.pages.forEach(p => p.marksLayer.querySelectorAll('.line-focus').forEach(mark => mark.remove())));
@@ -1478,6 +1490,7 @@
     const matches = [];
     const unrecognized = [];
     const fullFile = [];
+    let uncertainColor = false;
     Object.values(sides).forEach(side => {
       const fieldLines = side.state === 'ready' && japanEnabled
         ? side.pages.map(page => {
@@ -1514,11 +1527,21 @@
           return { text, spans, region };
         }).forEach(line => {
           for (const match of search.find(line.text, candidate => {
-            if (line.region) return true;
-            if ((fields || sampleLayout || side.state !== 'ready') && candidate.info.hardcoded &&
-                ['japan-st001', 'japan-prohibited'].includes(candidate.info.groupId)) return false;
             const words = line.spans.filter(span => span.start < candidate.end && span.end > candidate.index).map(span => span.word);
-            return !words.length || !regions.some(region => words.every(word => window.filesWordFields.contains(region, word)));
+            if (!line.region) {
+              if ((fields || sampleLayout || side.state !== 'ready') && candidate.info.hardcoded &&
+                  ['japan-st001', 'japan-prohibited'].includes(candidate.info.groupId)) return false;
+              if (words.length && regions.some(region => words.every(word => window.filesWordFields.contains(region, word)))) return false;
+            }
+            if (side.name === 'changed') {
+              const colors = words.map(word => {
+                if (!word.finderInk) word.finderInk = wordInk(page.canvas, word);
+                return word.finderInk;
+              });
+              if (colors.includes('unknown')) uncertainColor = true;
+              if (colors.some(color => color !== 'included')) return false;
+            }
+            return true;
           })) {
             const info = match.info;
             const marks = [];
@@ -1608,7 +1631,8 @@
     const fullFileNotice = fullFile.length
       ? ` ST001 and prohibited words were checked across the entire ${fullFile.join(' and ')} file; its layout did not match the sample ESI or draft.`
       : '';
-    setStatus(wordStatus, `${matches.length} match(es)${loading || pending ? ' so far; files or pasted images are still being read' : ''}${failed ? '; a file could not be read' : ''}${incomplete || imageError ? '; check the file or image warnings' : ''}.${fieldWarning}${fullFileNotice}`, failed || incomplete || imageError || Boolean(fieldWarning));
+    const colorWarning = uncertainColor ? ' Some draft matches were skipped because their text color could not be verified; check them manually.' : '';
+    setStatus(wordStatus, `${matches.length} match(es)${loading || pending ? ' so far; files or pasted images are still being read' : ''}${failed ? '; a file could not be read' : ''}${incomplete || imageError ? '; check the file or image warnings' : ''}.${fieldWarning}${fullFileNotice}${colorWarning}`, failed || incomplete || imageError || Boolean(fieldWarning) || uncertainColor);
   }
   document.getElementById('findWords').addEventListener('click', () => {
     wordFinder.read();
