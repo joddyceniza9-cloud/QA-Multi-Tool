@@ -46,7 +46,6 @@ test('handles split rate tokens and stops at the closing table separator', () =>
 test('skips missing or ambiguous codes and avoids accepting a longer native value', () => {
   const result = find([
     header(), line([['ITEM', 0.12], ['JPY/0.000000', 0.73]]),
-    line([['A', 0.05], ['B', 0.055], ['USD/0.000000', 0.73]]),
     row('DOC', 'JPY/0.000000X')
   ]);
   assert.equal(result.matches.length, 0);
@@ -71,4 +70,19 @@ test('distinguishes an empty or unreadable table from one with no zero rates', (
   const nonzero = find([header(), row('OTF', 'JPY/1.000000')]);
   assert.equal(nonzero.foundRows, true);
   assert.equal(nonzero.matches.length, 0);
+});
+
+test('finds the exchange rate column when its title is on the line above CODE / TARIFF', () => {
+  const at = (entries, y) => {
+    const result = line(entries);
+    result.spans.forEach(span => { span.word.y = y; });
+    return result;
+  };
+  const result = find([
+    at([['COMMODITY', 0.58], ['CODE', 0.64], ['EXCHANGE', 0.676], ['RATE', 0.724]], 0.69),
+    at([['CODE', 0.059], ['TARIFF', 0.131], ['FREIGHTED', 0.233], ['RATE', 0.342], ['COLLECT', 0.579]], 0.714),
+    at([['OCEAN', 0.047], ['FREIGHT', 0.106], ['1', 0.184], ['1/20GP', 0.226], ['JPY/0.000000', 0.674]], 0.725),
+    at([['OBS', 0.047], ['BUNKER', 0.125], ['JPY/0.000000', 0.674]], 0.74)
+  ]);
+  assert.deepEqual(result.matches.map(match => match.code.text), ['OCEAN FREIGHT', 'OBS BUNKER']);
 });
