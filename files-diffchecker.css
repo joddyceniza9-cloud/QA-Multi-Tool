@@ -85,7 +85,7 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
 .upload-button input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .file-status { min-height: 2.4em; margin: 8px 0; color: #52657a; font-size: 0.85rem; }
 .file-status:empty, #wordStatus:empty { display: none; }
-.file-status.error, .dialog-status.error, #compareStatus.error { color: #b91c1c; }
+.file-status.error, .dialog-status.error, #compareStatus.error, #wordStatus.error { color: #b91c1c; }
 .file-viewer { height: max(310px, calc(100vh - 200px)); height: max(310px, calc(100dvh - 200px)); overflow: auto; margin-top: 8px; padding: 8px; border: 1px solid #b9c5d2; background: #e6ebf0; }
 .page { position: relative; container-type: inline-size; margin: 0 auto 12px; background: white; box-shadow: 0 1px 6px #0003; }
 .page canvas { display: block; width: 100%; height: auto; }
