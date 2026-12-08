@@ -40,6 +40,20 @@
     return { words: selected, uncertain };
   }
 
-  root.filesSelection = { select };
+  function labelPosition(box, width, height, labelWidth, labelHeight) {
+    const x = box.x * width;
+    const y = box.y * height;
+    const right = (box.x + box.width) * width;
+    const bottom = (box.y + box.height) * height;
+    const alignedX = Math.max(0, Math.min(x, width - labelWidth));
+    if (y >= labelHeight) return { x: alignedX, y: y - labelHeight };
+    if (bottom + labelHeight <= height) return { x: alignedX, y: bottom };
+    const alignedY = Math.max(0, Math.min(y, height - labelHeight));
+    if (x >= labelWidth) return { x: x - labelWidth, y: alignedY };
+    if (right + labelWidth <= width) return { x: right, y: alignedY };
+    return { x: alignedX, y: y - labelHeight };
+  }
+
+  root.filesSelection = { select, labelPosition };
   if (typeof module !== 'undefined') module.exports = root.filesSelection;
 })(typeof window !== 'undefined' ? window : globalThis);
