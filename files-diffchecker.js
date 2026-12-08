@@ -1563,26 +1563,33 @@
         });
       });
     });
-    matches.forEach(match => {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'word-result';
-      button.title = match.info.tooltip;
-      const title = document.createElement('strong');
-      const swatch = document.createElement('span');
-      swatch.className = 'swatch';
-      swatch.style.backgroundColor = match.info.color;
-      title.append(swatch, document.createTextNode(`${match.text} · ${match.info.groupName}`));
-      button.append(title);
-      button.addEventListener('click', () => {
-        revealSide(match.side);
-        document.querySelectorAll('.word-mark.active').forEach(node => node.classList.remove('active'));
-        match.marks.forEach(mark => mark.classList.add('active'));
-        match.page.wrapper.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-        const first = match.marks[0];
-        match.side.viewer.scrollTop += first.getBoundingClientRect().top - match.side.viewer.getBoundingClientRect().top - match.side.viewer.clientHeight / 2;
+    window.groupWordFinderMatches(matches).forEach((group, index) => {
+      if (index) {
+        const separator = document.createElement('hr');
+        separator.className = 'word-group-separator';
+        wordResults.appendChild(separator);
+      }
+      group.forEach(match => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'word-result';
+        button.title = match.info.tooltip;
+        const title = document.createElement('strong');
+        const swatch = document.createElement('span');
+        swatch.className = 'swatch';
+        swatch.style.backgroundColor = match.info.color;
+        title.append(swatch, document.createTextNode(`${match.text} · ${match.info.groupName}`));
+        button.append(title);
+        button.addEventListener('click', () => {
+          revealSide(match.side);
+          document.querySelectorAll('.word-mark.active').forEach(node => node.classList.remove('active'));
+          match.marks.forEach(mark => mark.classList.add('active'));
+          match.page.wrapper.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+          const first = match.marks[0];
+          match.side.viewer.scrollTop += first.getBoundingClientRect().top - match.side.viewer.getBoundingClientRect().top - match.side.viewer.clientHeight / 2;
+        });
+        wordResults.appendChild(button);
       });
-      wordResults.appendChild(button);
     });
     const loading = Object.values(sides).some(side => side.state === 'loading');
     const failed = Object.values(sides).some(side => side.state === 'error');
