@@ -71,6 +71,28 @@
       font: var(--text-size) 'Courier New', monospace;
     }
     #removeBox { height: 190px; }
+    .editor { position: relative; }
+    .editor textarea { position: relative; background: transparent; color: transparent; caret-color: var(--textbox-text); }
+    .editor textarea::placeholder { color: #94a3b8; }
+    .editor-backdrop {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      padding: 8px;
+      border: 1px solid transparent;
+      border-radius: 4px;
+      background: var(--textbox-bg);
+      color: var(--textbox-text);
+      font: var(--text-size) 'Courier New', monospace;
+      white-space: pre-wrap;
+      overflow-wrap: break-word;
+      pointer-events: none;
+    }
+    .editor-backdrop b { font-weight: 700; }
+    .seg-0 { background: #fde68a; } .seg-1 { background: #a7f3d0; } .seg-2 { background: #bae6fd; }
+    .seg-3 { background: #fbcfe8; } .seg-4 { background: #ddd6fe; } .seg-5 { background: #fed7aa; }
+    .cut-total { margin-top: 4px; font-weight: 700; color: #dc2626; }
+    .cut-total.tallied { color: #16a34a; }
     .cut-box {
       flex: 1;
       min-height: 230px;
@@ -85,7 +107,7 @@
     }
     .cut-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px; }
     .cut-note { margin: 0 0 10px; color: #64748b; font-size: 12px; }
-    .options input[type="text"].wide-input { width: 150px; }
+    .options input[type="text"].wide-input { width: 200px; }
     .options { margin-top: 14px; color: var(--label-color); font-size: var(--text-size); font-weight: 600; text-align: center; }
     .options input[type="number"], .options input[type="text"], .cut-box input[type="number"] {
       width: 78px;
@@ -269,7 +291,10 @@
   <main class="fields">
     <div class="field">
       <label for="originalText">Original Format:</label>
-      <textarea id="originalText" spellcheck="false" placeholder="Paste data here..."></textarea>
+      <div class="editor">
+        <div class="editor-backdrop" id="originalBackdrop" aria-hidden="true"></div>
+        <textarea id="originalText" spellcheck="false" placeholder="Paste data here..."></textarea>
+      </div>
     </div>
     <div class="field">
       <label for="removeBox">Remove:</label>
@@ -285,12 +310,13 @@
           <span>characters.</span>
         </div>
         <div id="cutSizes"></div>
+        <div class="cut-total" id="cutTotal" hidden></div>
       </div>
       <div class="options">
         Create an empty line after every
         <input type="number" id="lineLimit" min="1" aria-label="Empty line after every number of non-empty lines">
         non-empty line(s) or before every
-        <input type="text" id="breakBefore" class="wide-input" placeholder="e.g. ONEU, MSS" aria-label="Empty line before every line starting with (comma separated)">
+        <input type="text" id="breakBefore" class="wide-input" placeholder="e.g. ONEU, FTAU, NYKU" aria-label="Empty line before every line starting with (comma separated)">
       </div>
       <div class="buttons">
         <button class="action" id="submitButton" type="button">SUBMIT</button>
@@ -505,6 +531,7 @@
         cutCount.value = '';
         cutDetected.value = '';
         renderCutSizes();
+        refreshHighlight();
         stopTimer();
       }
 
@@ -550,7 +577,48 @@
           cutSizes.appendChild(row);
         }
       }
-      cutCount.addEventListener('input', renderCutSizes);
+      cutCount.addEventListener('input', () => { renderCutSizes(); refreshHighlight(); });
+      cutDetected.addEventListener('input', refreshHighlight);
+      cutSizes.addEventListener('input', refreshHighlight);
+      original.addEventListener('input', refreshHighlight);
+      original.addEventListener('scroll', syncBackdrop);
+      new ResizeObserver(syncBackdrop).observe(original);
+
+      function escapeHtml(text) {
+        return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      }
+
+      function syncBackdrop() {
+        const backdrop = $('originalBackdrop');
+        backdrop.style.paddingRight = `${8 + original.offsetWidth - original.clientWidth}px`;
+        backdrop.scrollTop = original.scrollTop;
+      }
+
+      function refreshHighlight() {
+        const detected = Number(cutDetected.value) || 0;
+        const sizes = Array.from(cutSizes.querySelectorAll('input'), input => Number(input.value) || 0);
+        const html = original.value.replace(/[^\/,\\:;\s]+|[\/,\\:;\s]+/g, part => {
+          if (!detected || part.length !== detected || /[\/,\\:;\s]/.test(part[0])) return escapeHtml(part);
+          let position = 0;
+          let inner = '';
+          sizes.forEach((size, index) => {
+            if (!size || position >= part.length) return;
+            inner += `<span class="seg-${index % 6}">${escapeHtml(part.slice(position, position + size))}</span>`;
+            position += size;
+          });
+          inner += escapeHtml(part.slice(position));
+          return `<b>${inner}</b>`;
+        });
+        $('originalBackdrop').innerHTML = `${html}\n`;
+        syncBackdrop();
+
+        const total = $('cutTotal');
+        total.hidden = !cutSizes.children.length;
+        const sum = sizes.reduce((a, b) => a + b, 0);
+        total.textContent = `Total: ${sum} / ${detected}`;
+        total.classList.toggle('tallied', detected > 0 && sum === detected);
+      }
+      refreshHighlight();
 
       function cutRule() {
         const count = cutCount.value === '' ? 0 : Number(cutCount.value);
