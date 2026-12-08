@@ -626,7 +626,7 @@
     const y1 = Math.max(0, Math.min(1, box.y1 / height));
     return { x: x0, y: y0, width: Math.max(0, x1 - x0), height: Math.max(0, y1 - y0) };
   }
-  function pdfWords(content, viewport) {
+  function pdfWords(content, viewport, pdfPage) {
     const words = [];
     const measure = document.createElement('canvas').getContext('2d');
     content.items.forEach(item => {
@@ -641,22 +641,35 @@
       const ascent = Number.isFinite(style.ascent) ? style.ascent : 0.8;
       const descent = Number.isFinite(style.descent) ? style.descent : -0.2;
       const width = item.width * viewport.scale;
-      measure.font = `${height}px ${style.fontFamily || 'sans-serif'}`;
+      const font = pdfPage.commonObjs.has(item.fontName) ? pdfPage.commonObjs.get(item.fontName) : null;
+      const family = font && font.loadedName
+        ? `${JSON.stringify(font.loadedName)}, ${style.fontFamily || 'sans-serif'}`
+        : style.fontFamily || 'sans-serif';
+      measure.font = `${height}px ${family}`;
       const measuredWidth = measure.measureText(item.str).width;
       const wordPattern = /\S+/g;
       let match;
       while ((match = wordPattern.exec(item.str)) !== null) {
-        const before = measuredWidth ? measure.measureText(item.str.slice(0, match.index)).width / measuredWidth : match.index / item.str.length;
-        const after = measuredWidth ? measure.measureText(item.str.slice(0, match.index + match[0].length)).width / measuredWidth : (match.index + match[0].length) / item.str.length;
-        const points = [before, after].flatMap(fraction => [ascent, descent].map(vertical => ({
-          x: transform[4] + dx * width * fraction + ux * height * vertical,
-          y: transform[5] + dy * width * fraction + uy * height * vertical
-        })));
-        const box = normalizeBox({
-          x0: Math.min(...points.map(point => point.x)), y0: Math.min(...points.map(point => point.y)),
-          x1: Math.max(...points.map(point => point.x)), y1: Math.max(...points.map(point => point.y))
-        }, viewport.width, viewport.height);
-        if (box.width && box.height) words.push({ text: match[0], ...box });
+        const bounds = (start, end) => {
+          const before = measuredWidth ? measure.measureText(item.str.slice(0, start)).width / measuredWidth : start / item.str.length;
+          const after = measuredWidth ? measure.measureText(item.str.slice(0, end)).width / measuredWidth : end / item.str.length;
+          const points = [before, after].flatMap(fraction => [ascent, descent].map(vertical => ({
+            x: transform[4] + dx * width * fraction + ux * height * vertical,
+            y: transform[5] + dy * width * fraction + uy * height * vertical
+          })));
+          return normalizeBox({
+            x0: Math.min(...points.map(point => point.x)), y0: Math.min(...points.map(point => point.y)),
+            x1: Math.max(...points.map(point => point.x)), y1: Math.max(...points.map(point => point.y))
+          }, viewport.width, viewport.height);
+        };
+        const box = bounds(match.index, match.index + match[0].length);
+        const characters = [];
+        let offset = match.index;
+        for (const text of match[0]) {
+          characters.push({ text, ...bounds(offset, offset + text.length) });
+          offset += text.length;
+        }
+        if (box.width && box.height) words.push({ text: match[0], ...box, characters });
       }
     });
     return words;
@@ -669,7 +682,13 @@
         const text = (word.text || '').trim();
         if (!text || !word.bbox) return;
         const box = normalizeBox(word.bbox, canvas.width, canvas.height);
-        if (box.width && box.height) words.push({ text, ...box, ocrLine });
+        const symbols = word.symbols || [];
+        const characters = symbols.map(symbol => ({
+          text: symbol.text || '', ...(symbol.bbox ? normalizeBox(symbol.bbox, canvas.width, canvas.height) : {})
+        }));
+        const reliable = characters.map(char => char.text).join('') === text &&
+          characters.every(char => char.width > 0 && char.height > 0);
+        if (box.width && box.height) words.push({ text, ...box, ocrLine, characters: reliable ? characters : null });
       });
     });
     return words;
@@ -1157,7 +1176,7 @@
         canvas.height = Math.ceil(viewport.height);
         await pdfPage.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
         const textContent = await pdfPage.getTextContent();
-        const native = pdfWords(textContent, viewport);
+        const native = pdfWords(textContent, viewport, pdfPage);
         const hasNativeText = native.length > 0;
         if (!current()) return;
         const page = createPage(side, number, canvas, base.width, base);
@@ -1358,7 +1377,11 @@
     if (item.type === 'image') {
       return item.source.words.map(word => ({
         ...word, x: item.x + word.x * item.width, y: item.y + word.y * item.height,
-        width: word.width * item.width, height: word.height * item.height
+        width: word.width * item.width, height: word.height * item.height,
+        characters: word.characters && word.characters.map(char => ({
+          ...char, x: item.x + char.x * item.width, y: item.y + char.y * item.height,
+          width: char.width * item.width, height: char.height * item.height
+        }))
       }));
     }
     if (item.type !== 'text') return [];
@@ -1370,12 +1393,22 @@
       const regex = /\S+/g;
       let match;
       while ((match = regex.exec(line)) !== null) {
+        const characters = [];
+        let offset = match.index;
+        for (const text of match[0]) {
+          const start = context.measureText(line.slice(0, offset)).width;
+          offset += text.length;
+          const end = context.measureText(line.slice(0, offset)).width;
+          characters.push({ text, x: item.x + start / page.baseWidth,
+            y: item.y + index * item.size * 1.2 / page.baseHeight,
+            width: (end - start) / page.baseWidth, height: item.size * 1.2 / page.baseHeight });
+        }
         words.push({
           text: match[0],
           x: item.x + context.measureText(line.slice(0, match.index)).width / page.baseWidth,
           y: item.y + index * item.size * 1.2 / page.baseHeight,
           width: context.measureText(match[0]).width / page.baseWidth,
-          height: item.size * 1.2 / page.baseHeight
+          height: item.size * 1.2 / page.baseHeight, characters
         });
       }
     });
@@ -1395,7 +1428,9 @@
   }
   function selectLines(side, box) {
     const page = side.pages.find(item => item.number === box.page);
-    return page ? linesFromWords(pageWordGroups(side, page, false).flat().filter(word => wordInsideBox(word, box))) : [];
+    if (!page) return { lines: [], uncertain: false };
+    const selection = window.filesSelection.select(pageWordGroups(side, page, false).flat(), box);
+    return { lines: linesFromWords(selection.words), uncertain: selection.uncertain };
   }
   function focusBounds(side, page, words) {
     Object.values(sides).forEach(item => item.pages.forEach(p => p.marksLayer.querySelectorAll('.line-focus').forEach(mark => mark.remove())));
@@ -1459,23 +1494,38 @@
             const end = Math.min(match.end, span.end) - span.start;
             if (start >= end) return;
             const word = span.word;
-            const highlight = {
+            let highlight = {
               x: word.x + word.width * start / word.text.length, y: word.y,
               width: word.width * (end - start) / word.text.length, height: word.height, color: info.color
             };
+            if (word.characters && word.characters.length) {
+              let offset = 0;
+              const characters = word.characters.filter(char => {
+                const charStart = offset;
+                offset += char.text.length;
+                return charStart < end && offset > start;
+              });
+              if (characters.length) {
+                const x = Math.min(...characters.map(char => char.x));
+                const y = Math.min(...characters.map(char => char.y));
+                const right = Math.max(...characters.map(char => char.x + char.width));
+                const bottom = Math.max(...characters.map(char => char.y + char.height));
+                highlight = { x, y, width: right - x, height: bottom - y, color: info.color };
+              }
+            }
             const mark = document.createElement('div');
             mark.className = 'word-mark';
             mark.title = info.tooltip;
             Object.assign(mark.style, {
-              left: `${(word.x + word.width * start / word.text.length) * 100}%`, top: `${word.y * 100}%`,
-              width: `${word.width * (end - start) / word.text.length * 100}%`, height: `${word.height * 100}%`,
+              left: `${highlight.x * 100}%`, top: `${highlight.y * 100}%`,
+              width: `${highlight.width * 100}%`, height: `${highlight.height * 100}%`,
               backgroundColor: info.color
             });
             page.marksLayer.appendChild(mark);
             page.highlights.push(highlight);
             marks.push(mark);
           });
-          if (marks.length) matches.push({ side, page, line, text: match.text, info, marks });
+          if (marks.length) matches.push({ side, page, text: match.text, info, marks });
         }
       });
     }));
@@ -1489,9 +1539,7 @@
       swatch.className = 'swatch';
       swatch.style.backgroundColor = match.info.color;
       title.append(swatch, document.createTextNode(`${match.text} · ${match.info.groupName}`));
-      const detail = document.createElement('span');
-      detail.textContent = `${match.side.name === 'original' ? 'Original' : 'Changed'} · Page ${match.page.number}: ${match.line.text}`;
-      button.append(title, detail);
+      button.append(title);
       button.addEventListener('click', () => {
         revealSide(match.side);
         document.querySelectorAll('.word-mark.active').forEach(node => node.classList.remove('active'));
@@ -1539,11 +1587,18 @@
       ['original', 'changed'].forEach(name => {
         selection[name] = pair[name].map((box, index) => ({
           box, number: `${pair.number}.${index + 1}`,
-          lines: selectLines(sides[name], box)
+          ...selectLines(sides[name], box)
         }));
       });
       return selection;
     });
+    const uncertain = selections.flatMap(item => ['original', 'changed'].flatMap(name =>
+      item[name].filter(region => region.uncertain).map(region => ({ name, region }))
+    ))[0];
+    if (uncertain) {
+      setStatus(compareStatus, `Box ${uncertain.region.number} on the ${uncertain.name} file cuts through text without character positions. Adjust the box to include or exclude the entire word.`, true);
+      return;
+    }
     const empty = selections.flatMap(item => ['original', 'changed'].flatMap(name =>
       item[name].filter(region => !region.lines.length).map(region => ({ name, region }))
     ))[0];
