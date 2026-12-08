@@ -642,6 +642,7 @@
       const descent = Number.isFinite(style.descent) ? style.descent : -0.2;
       const width = item.width * viewport.scale;
       const font = pdfPage.commonObjs.has(item.fontName) ? pdfPage.commonObjs.get(item.fontName) : null;
+      const finderWeight = window.filesWordFont.weight(font);
       const family = font && font.loadedName
         ? `${JSON.stringify(font.loadedName)}, ${style.fontFamily || 'sans-serif'}`
         : style.fontFamily || 'sans-serif';
@@ -669,7 +670,7 @@
           characters.push({ text, ...bounds(offset, offset + text.length) });
           offset += text.length;
         }
-        if (box.width && box.height) words.push({ text: match[0], ...box, characters });
+        if (box.width && box.height) words.push({ text: match[0], ...box, characters, finderWeight });
       }
     });
     return words;
@@ -1412,7 +1413,7 @@
           y: item.y + index * item.size * 1.2 / page.baseHeight,
           width: context.measureText(match[0]).width / page.baseWidth,
           height: item.size * 1.2 / page.baseHeight, characters,
-          finderInk: window.filesWordColor.fromHex(item.color)
+          finderInk: window.filesWordColor.fromHex(item.color), finderWeight: 'normal'
         });
       }
     });
@@ -1491,16 +1492,18 @@
     const unrecognized = [];
     const fullFile = [];
     let uncertainColor = false;
+    let uncertainWeight = false;
     Object.values(sides).forEach(side => {
-      const fieldLines = side.state === 'ready' && japanEnabled
+      const fieldLines = side.state === 'ready' && (japanEnabled || side.name === 'original')
         ? side.pages.map(page => {
           const native = page.words.filter(word => !word.ocrLine);
           return linesFromWords(native.length ? native : page.words, !native.length);
         })
         : null;
-      const fields = fieldLines ? window.filesWordFields.detect(side.name, fieldLines) : null;
+      const fields = fieldLines && japanEnabled ? window.filesWordFields.detect(side.name, fieldLines) : null;
       const sampleLayout = fieldLines && window.filesWordFields.looksLikeSample(side.name, fieldLines);
-      if (fieldLines && !fields) {
+      const isEsi = side.name === 'original' && sampleLayout;
+      if (japanEnabled && fieldLines && !fields) {
         (sampleLayout ? unrecognized : fullFile).push(side.name === 'original' ? 'Original' : 'Changed');
       }
       side.pages.forEach((page, pageIndex) => {
@@ -1528,10 +1531,19 @@
         }).forEach(line => {
           for (const match of search.find(line.text, candidate => {
             const words = line.spans.filter(span => span.start < candidate.end && span.end > candidate.index).map(span => span.word);
+            if (side.name === 'original' && side.state !== 'ready') return false;
             if (!line.region) {
               if ((fields || sampleLayout || side.state !== 'ready') && candidate.info.hardcoded &&
                   ['japan-st001', 'japan-prohibited'].includes(candidate.info.groupId)) return false;
               if (words.length && regions.some(region => words.every(word => window.filesWordFields.contains(region, word)))) return false;
+            }
+            if (isEsi) {
+              const weights = words.map(word => word.finderWeight || 'unknown');
+              if (weights.includes('bold')) return false;
+              if (weights.includes('unknown')) {
+                uncertainWeight = true;
+                return false;
+              }
             }
             if (side.name === 'changed') {
               const colors = words.map(word => {
@@ -1632,7 +1644,8 @@
       ? ` ST001 and prohibited words were checked across the entire ${fullFile.join(' and ')} file; its layout did not match the sample ESI or draft.`
       : '';
     const colorWarning = uncertainColor ? ' Some draft matches were skipped because their text color could not be verified; check them manually.' : '';
-    setStatus(wordStatus, `${matches.length} match(es)${loading || pending ? ' so far; files or pasted images are still being read' : ''}${failed ? '; a file could not be read' : ''}${incomplete || imageError ? '; check the file or image warnings' : ''}.${fieldWarning}${fullFileNotice}${colorWarning}`, failed || incomplete || imageError || Boolean(fieldWarning) || uncertainColor);
+    const weightWarning = uncertainWeight ? ' Some ESI matches were skipped because their font weight could not be verified; check them manually.' : '';
+    setStatus(wordStatus, `${matches.length} match(es)${loading || pending ? ' so far; files or pasted images are still being read' : ''}${failed ? '; a file could not be read' : ''}${incomplete || imageError ? '; check the file or image warnings' : ''}.${fieldWarning}${fullFileNotice}${colorWarning}${weightWarning}`, failed || incomplete || imageError || Boolean(fieldWarning) || uncertainColor || uncertainWeight);
   }
   document.getElementById('findWords').addEventListener('click', () => {
     wordFinder.read();
