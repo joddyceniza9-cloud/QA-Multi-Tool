@@ -8273,14 +8273,6 @@
           list.className = compact ? 'divide-y divide-slate-100' : 'grid grid-cols-1 md:grid-cols-2 gap-3 p-4';
 
           items.forEach(m => {
-            const isNoNeedFoodGradeMatch = /(?:no[\s\W_]*need[\s\W_]*(?:for[\s\W_]*|of[\s\W_]*)?food[\s\W_]*grade|no[\s\W_]*food[\s\W_]*grade|not[\s\W_]*food[\s\W_]*grade|not[\s\W_]*grade[\s\W_]*a\b|no[\s\W_]*grade[\s\W_]*a\b|non[\s\W_]*grade[\s\W_]*a\b)/i.test(`${m.word} ${m.snippet}`);
-            const cleanSnippet = String(m.snippet || '').replace(/\s*EQ\s*Type\s*D5-1\.00\b.*$/i, '').trim();
-            const remarkBadgeHtml = isNoNeedFoodGradeMatch
-              ? `<div class="mt-1.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-sky-50 border border-sky-300 text-sky-950 text-[11px] font-bold">
-                   <span>Remarks: No need / Not Grade A â€” Food Grade should be <span class="underline">UNTICKED</span></span>
-                 </div>`
-              : '';
-
             const btn = document.createElement('button');
             btn.type = 'button';
             btn.dataset.matchIdx = m.index;
@@ -8293,14 +8285,7 @@
               <div class="min-w-0 flex-1">
                 <div class="flex items-center gap-1.5 flex-wrap">
                   <span class="inline-block text-xs font-bold px-2 py-0.5 rounded text-slate-900" style="background-color:${m.color};${m.color === '#0000ff' || m.color === '#006400' ? 'color:white;' : ''}">${escapeHtml(m.word)}</span>
-                  <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 truncate max-w-[180px]">#${m.docIndex} ${escapeHtml(m.docName)}</span>
                 </div>
-                <p class="text-xs text-slate-600 ${compact ? 'truncate' : 'line-clamp-2'} mt-1.5">${escapeHtml(cleanSnippet)}</p>
-                ${remarkBadgeHtml}
-              </div>
-              <div class="text-right flex-none">
-                <span class="text-[11px] font-semibold text-sky-700 whitespace-nowrap block">Go to Word (P.${m.pageNum}) â†’</span>
-                <span class="text-[10px] text-slate-400 block">${m.requestedDate}</span>
               </div>
             `;
             btn.addEventListener('click', () => focusMatch(m.index));
