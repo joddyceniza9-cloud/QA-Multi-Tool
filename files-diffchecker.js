@@ -1463,6 +1463,29 @@
     side.viewer.scrollLeft += pageRect.left + left * pageRect.width - viewerRect.left - side.viewer.clientWidth / 2;
   }
 
+  function fragmentBounds(word, start, end) {
+    let bounds = {
+      x: word.x + word.width * start / word.text.length, y: word.y,
+      width: word.width * (end - start) / word.text.length, height: word.height
+    };
+    if (word.characters && word.characters.length) {
+      let offset = 0;
+      const characters = word.characters.filter(char => {
+        const charStart = offset;
+        offset += char.text.length;
+        return charStart < end && offset > start;
+      });
+      if (characters.length) {
+        const x = Math.min(...characters.map(char => char.x));
+        const y = Math.min(...characters.map(char => char.y));
+        const right = Math.max(...characters.map(char => char.x + char.width));
+        const bottom = Math.max(...characters.map(char => char.y + char.height));
+        bounds = { x, y, width: right - x, height: bottom - y };
+      }
+    }
+    return bounds;
+  }
+
   function refreshWordMatches() {
     wordResults.replaceChildren();
     Object.values(sides).forEach(side => side.pages.forEach(page => {
@@ -1484,17 +1507,18 @@
       setStatus(wordStatus, 'Could not load hardcoded group settings. Check browser storage.', true);
       return;
     }
-    if (!search.hasTerms) {
-      setStatus(wordStatus, 'No saved words. Open Word Finder Settings to add some.');
-      return;
-    }
     const matches = [];
     const unrecognized = [];
     const fullFile = [];
     let uncertainColor = false;
     let uncertainWeight = false;
+    let exchangeMissingCode = false;
+    let exchangeOcr = false;
+    let exchangeTable = false;
+    let exchangeRows = false;
+    let draftSample = false;
     Object.values(sides).forEach(side => {
-      const fieldLines = side.state === 'ready' && (japanEnabled || side.name === 'original')
+      const fieldLines = side.state === 'ready'
         ? side.pages.map(page => {
           const native = page.words.filter(word => !word.ocrLine);
           return linesFromWords(native.length ? native : page.words, !native.length);
@@ -1503,12 +1527,52 @@
       const fields = fieldLines && japanEnabled ? window.filesWordFields.detect(side.name, fieldLines) : null;
       const sampleLayout = fieldLines && window.filesWordFields.looksLikeSample(side.name, fieldLines);
       const isEsi = side.name === 'original' && sampleLayout;
+      if (side.name === 'changed') draftSample = Boolean(sampleLayout);
       if (japanEnabled && fieldLines && !fields) {
         (sampleLayout ? unrecognized : fullFile).push(side.name === 'original' ? 'Original' : 'Changed');
       }
       side.pages.forEach((page, pageIndex) => {
         const regions = fields ? fields[pageIndex] : [];
         const groups = pageWordGroups(side, page);
+        if (side.name === 'changed' && side.state === 'ready') {
+          const words = pageWordGroups(side, page, false).flat();
+          const exchange = window.filesExchangeRate.find(linesFromWords(words, words.some(word => word.ocrLine)));
+          exchangeTable = exchangeTable || exchange.foundTable;
+          exchangeRows = exchangeRows || exchange.foundRows;
+          exchangeMissingCode = exchangeMissingCode || exchange.missingCode;
+          exchangeOcr = exchangeOcr || exchange.ocr;
+          exchange.matches.forEach(result => {
+            const fragments = result.fragments.map(fragment => ({
+              ...fragment, bounds: fragmentBounds(fragment.word, fragment.start, fragment.end)
+            }));
+            const colors = [result.code, ...fragments.map(fragment => ({
+              ...fragment.bounds, finderInk: fragment.word.finderInk
+            }))].map(word => word.finderInk || wordInk(page.canvas, word));
+            if (colors.includes('unknown')) uncertainColor = true;
+            if (colors.some(color => color !== 'included')) return;
+            const info = {
+              groupId: 'files:no-exchange-rate', groupName: 'No Exchange Rate',
+              color: '#fde047', tooltip: 'Zero exchange rate in the draft Charges table.'
+            };
+            const marks = fragments.map(fragment => {
+              const highlight = { ...fragment.bounds, color: info.color };
+              const mark = document.createElement('div');
+              mark.className = 'word-mark';
+              mark.title = info.tooltip;
+              Object.assign(mark.style, {
+                left: `${highlight.x * 100}%`, top: `${highlight.y * 100}%`,
+                width: `${highlight.width * 100}%`, height: `${highlight.height * 100}%`,
+                backgroundColor: info.color
+              });
+              page.marksLayer.appendChild(mark);
+              page.highlights.push(highlight);
+              return mark;
+            });
+            if (marks.length) matches.push({
+              side, page, text: `${result.currency}/0.000000 (Code: ${result.code.text})`, info, marks
+            });
+          });
+        }
         const searches = groups.map(words => ({ words, region: null }));
         regions.forEach(region => groups.forEach(words => {
           const selected = words.filter(word => window.filesWordFields.contains(region, word));
@@ -1562,25 +1626,7 @@
               const end = Math.min(match.end, span.end) - span.start;
               if (start >= end) return;
               const word = span.word;
-              let highlight = {
-                x: word.x + word.width * start / word.text.length, y: word.y,
-                width: word.width * (end - start) / word.text.length, height: word.height, color: info.color
-              };
-              if (word.characters && word.characters.length) {
-                let offset = 0;
-                const characters = word.characters.filter(char => {
-                  const charStart = offset;
-                  offset += char.text.length;
-                  return charStart < end && offset > start;
-                });
-                if (characters.length) {
-                  const x = Math.min(...characters.map(char => char.x));
-                  const y = Math.min(...characters.map(char => char.y));
-                  const right = Math.max(...characters.map(char => char.x + char.width));
-                  const bottom = Math.max(...characters.map(char => char.y + char.height));
-                  highlight = { x, y, width: right - x, height: bottom - y, color: info.color };
-                }
-              }
+              const highlight = { ...fragmentBounds(word, start, end), color: info.color };
               const mark = document.createElement('div');
               mark.className = 'word-mark';
               mark.title = info.tooltip;
@@ -1634,7 +1680,7 @@
       (item.source.state === 'error' || (item.source.state === 'ready' && !item.source.words.length))));
     const hasFiles = Object.values(sides).some(side => side.state !== 'empty');
     if (!hasFiles) {
-      setStatus(wordStatus, '');
+      setStatus(wordStatus, search.hasTerms ? '' : 'No saved words. Open Word Finder Settings to add some.');
       return;
     }
     const fieldWarning = unrecognized.length
@@ -1645,7 +1691,10 @@
       : '';
     const colorWarning = uncertainColor ? ' Some draft matches were skipped because their text color could not be verified; check them manually.' : '';
     const weightWarning = uncertainWeight ? ' Some ESI matches were skipped because their font weight could not be verified; check them manually.' : '';
-    setStatus(wordStatus, `${matches.length} match(es)${loading || pending ? ' so far; files or pasted images are still being read' : ''}${failed ? '; a file could not be read' : ''}${incomplete || imageError ? '; check the file or image warnings' : ''}.${fieldWarning}${fullFileNotice}${colorWarning}${weightWarning}`, failed || incomplete || imageError || Boolean(fieldWarning) || uncertainColor || uncertainWeight);
+    const exchangeUnverified = sides.changed.state === 'ready' && (draftSample || exchangeTable) && !exchangeRows;
+    const exchangeWarning = `${exchangeUnverified ? ' The draft Charges table could not be verified; check its exchange rates manually.' : ''}${exchangeMissingCode ? ' A zero exchange rate was skipped because its code could not be verified; check the Charges table manually.' : ''}${exchangeOcr ? ' The Charges table was read with OCR; verify its exchange rates and codes manually.' : ''}`;
+    const noWordsNotice = search.hasTerms ? '' : ' No saved words; the draft exchange-rate check is still active.';
+    setStatus(wordStatus, `${matches.length} match(es)${loading || pending ? ' so far; files or pasted images are still being read' : ''}${failed ? '; a file could not be read' : ''}${incomplete || imageError ? '; check the file or image warnings' : ''}.${fieldWarning}${fullFileNotice}${colorWarning}${weightWarning}${exchangeWarning}${noWordsNotice}`, failed || incomplete || imageError || Boolean(fieldWarning) || uncertainColor || uncertainWeight || exchangeUnverified || exchangeMissingCode || exchangeOcr);
   }
   document.getElementById('findWords').addEventListener('click', () => {
     wordFinder.read();
