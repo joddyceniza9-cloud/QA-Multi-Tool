@@ -1910,9 +1910,7 @@
                         btn.innerHTML = `
                             <div class="min-w-0 flex-1">
                                 <span class="inline-block text-xs font-bold px-1.5 py-0.5 rounded text-slate-900" style="background-color: ${m.color}; ${m.color === '#0000ff' || m.color === '#006400' ? 'color: white;' : ''}">${escapeHtml(m.word)}</span>
-                                <p class="text-[11px] text-slate-600 truncate mt-1">${escapeHtml(m.snippet)}</p>
                             </div>
-                            <span class="text-[10px] font-bold text-slate-500 uppercase flex-none pt-0.5">P.${m.pageNum}${m.source === 'screenshot' ? ' · Image' : ''}</span>
                         `;
                         btn.addEventListener('click', () => focusMatch(m.index));
                         list.appendChild(btn);
