@@ -1,0 +1,59 @@
+{
+  "name": "qa-tool",
+  "version": "1.0.0",
+  "description": "QA Tool - Booking Comparison & Verification Platform with Multiple Utilities",
+  "main": "index.html",
+  "scripts": {
+    "start": "open index.html",
+    "dev": "live-server",
+    "test": "jest",
+    "test:watch": "jest --watch",
+    "test:coverage": "jest --coverage",
+    "lint": "eslint .",
+    "build": "echo 'No build step required - static website'"
+  },
+  "keywords": [
+    "qa-tool",
+    "booking-comparison",
+    "verification",
+    "word-finder",
+    "diffchecker",
+    "formatter",
+    "hotel",
+    "travel"
+  ],
+  "author": "Your Name",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/YOUR-USERNAME/qa-tool.git"
+  },
+  "homepage": "https://github.com/YOUR-USERNAME/qa-tool#readme",
+  "bugs": {
+    "url": "https://github.com/YOUR-USERNAME/qa-tool/issues"
+  },
+  "devDependencies": {
+    "jest": "^29.7.0",
+    "live-server": "^1.2.2",
+    "eslint": "^8.52.0",
+    "eslint-config-standard": "^17.1.0",
+    "eslint-plugin-import": "^2.29.0",
+    "eslint-plugin-node": "^11.1.0",
+    "eslint-plugin-promise": "^6.1.1"
+  },
+  "dependencies": {
+    "pdfjs-dist": "^3.11.174",
+    "pdf-lib": "^1.17.1",
+    "tesseract.js": "^5.0.0",
+    "tailwindcss": "^3.3.0"
+  },
+  "engines": {
+    "node": ">=14.0.0",
+    "npm": ">=6.0.0"
+  },
+  "browserslist": [
+    "last 2 versions",
+    "not dead",
+    "not <0.2%"
+  ]
+}
