@@ -36,3 +36,16 @@ window.buildWordFinderSearch = function buildWordFinderSearch(groups, wholeWord)
     }
   };
 };
+
+window.groupWordFinderMatches = function groupWordFinderMatches(matches) {
+  const groups = new Map();
+  matches.forEach(match => {
+    const key = match.info.groupId;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(match);
+  });
+  return [...groups.entries()].sort(([a], [b]) =>
+    Number(a.split('+').some(id => id.startsWith('sanctions:'))) -
+    Number(b.split('+').some(id => id.startsWith('sanctions:'))))
+    .map(([, group]) => group);
+};
