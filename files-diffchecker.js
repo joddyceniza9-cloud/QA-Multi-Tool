@@ -1461,8 +1461,11 @@
       return;
     }
     let search;
+    let japanEnabled;
     try {
       search = window.buildWordFinderSearch(wordFinder.state.settings.colorGroups, wordFinder.state.settings.wholeWord);
+      japanEnabled = window.hardcodedWordGroups.enabledGroups().some(group =>
+        group.id === 'japan-st001' || group.id === 'japan-prohibited');
     } catch (error) {
       console.error('Could not load hardcoded group settings:', error);
       setStatus(wordStatus, 'Could not load hardcoded group settings. Check browser storage.', true);
@@ -1473,62 +1476,93 @@
       return;
     }
     const matches = [];
-    Object.values(sides).forEach(side => side.pages.forEach(page => {
-      pageWordGroups(side, page).map(words => {
-        const lines = linesFromWords(words, words.some(word => word.ocrLine));
-        let text = '';
-        const spans = [];
-        lines.forEach(line => {
-          if (text) text += '\n';
-          const offset = text.length;
-          text += line.text;
-          spans.push(...line.spans.map(span => ({ ...span, start: span.start + offset, end: span.end + offset })));
-        });
-        return { text, spans };
-      }).forEach(line => {
-        for (const match of search.find(line.text)) {
-          const info = match.info;
-          const marks = [];
-          line.spans.forEach(span => {
-            const start = Math.max(match.index, span.start) - span.start;
-            const end = Math.min(match.end, span.end) - span.start;
-            if (start >= end) return;
-            const word = span.word;
-            let highlight = {
-              x: word.x + word.width * start / word.text.length, y: word.y,
-              width: word.width * (end - start) / word.text.length, height: word.height, color: info.color
-            };
-            if (word.characters && word.characters.length) {
-              let offset = 0;
-              const characters = word.characters.filter(char => {
-                const charStart = offset;
-                offset += char.text.length;
-                return charStart < end && offset > start;
-              });
-              if (characters.length) {
-                const x = Math.min(...characters.map(char => char.x));
-                const y = Math.min(...characters.map(char => char.y));
-                const right = Math.max(...characters.map(char => char.x + char.width));
-                const bottom = Math.max(...characters.map(char => char.y + char.height));
-                highlight = { x, y, width: right - x, height: bottom - y, color: info.color };
-              }
-            }
-            const mark = document.createElement('div');
-            mark.className = 'word-mark';
-            mark.title = info.tooltip;
-            Object.assign(mark.style, {
-              left: `${highlight.x * 100}%`, top: `${highlight.y * 100}%`,
-              width: `${highlight.width * 100}%`, height: `${highlight.height * 100}%`,
-              backgroundColor: info.color
-            });
-            page.marksLayer.appendChild(mark);
-            page.highlights.push(highlight);
-            marks.push(mark);
+    const unrecognized = [];
+    const fullFile = [];
+    Object.values(sides).forEach(side => {
+      const fieldLines = side.state === 'ready' && japanEnabled
+        ? side.pages.map(page => {
+          const native = page.words.filter(word => !word.ocrLine);
+          return linesFromWords(native.length ? native : page.words, !native.length);
+        })
+        : null;
+      const fields = fieldLines ? window.filesWordFields.detect(side.name, fieldLines) : null;
+      const sampleLayout = fieldLines && window.filesWordFields.looksLikeSample(side.name, fieldLines);
+      if (fieldLines && !fields) {
+        (sampleLayout ? unrecognized : fullFile).push(side.name === 'original' ? 'Original' : 'Changed');
+      }
+      side.pages.forEach((page, pageIndex) => {
+        const regions = fields ? fields[pageIndex] : [];
+        const groups = pageWordGroups(side, page);
+        const searches = groups.map(words => ({ words, region: null }));
+        regions.forEach(region => groups.forEach(words => {
+          const selected = words.filter(word => window.filesWordFields.contains(region, word));
+          const native = selected.filter(word => !word.ocrLine);
+          const ocr = selected.filter(word => word.ocrLine);
+          if (native.length) searches.push({ words: native, region });
+          if (ocr.length) searches.push({ words: ocr, region });
+        }));
+        searches.map(({ words, region }) => {
+          const lines = linesFromWords(words, words.some(word => word.ocrLine));
+          let text = '';
+          const spans = [];
+          lines.forEach(line => {
+            if (text) text += '\n';
+            const offset = text.length;
+            text += line.text;
+            spans.push(...line.spans.map(span => ({ ...span, start: span.start + offset, end: span.end + offset })));
           });
-          if (marks.length) matches.push({ side, page, text: match.text, info, marks });
-        }
+          return { text, spans, region };
+        }).forEach(line => {
+          for (const match of search.find(line.text, candidate => {
+            if (line.region) return true;
+            if ((fields || sampleLayout || side.state !== 'ready') && candidate.info.hardcoded &&
+                ['japan-st001', 'japan-prohibited'].includes(candidate.info.groupId)) return false;
+            const words = line.spans.filter(span => span.start < candidate.end && span.end > candidate.index).map(span => span.word);
+            return !words.length || !regions.some(region => words.every(word => window.filesWordFields.contains(region, word)));
+          })) {
+            const info = match.info;
+            const marks = [];
+            line.spans.forEach(span => {
+              const start = Math.max(match.index, span.start) - span.start;
+              const end = Math.min(match.end, span.end) - span.start;
+              if (start >= end) return;
+              const word = span.word;
+              let highlight = {
+                x: word.x + word.width * start / word.text.length, y: word.y,
+                width: word.width * (end - start) / word.text.length, height: word.height, color: info.color
+              };
+              if (word.characters && word.characters.length) {
+                let offset = 0;
+                const characters = word.characters.filter(char => {
+                  const charStart = offset;
+                  offset += char.text.length;
+                  return charStart < end && offset > start;
+                });
+                if (characters.length) {
+                  const x = Math.min(...characters.map(char => char.x));
+                  const y = Math.min(...characters.map(char => char.y));
+                  const right = Math.max(...characters.map(char => char.x + char.width));
+                  const bottom = Math.max(...characters.map(char => char.y + char.height));
+                  highlight = { x, y, width: right - x, height: bottom - y, color: info.color };
+                }
+              }
+              const mark = document.createElement('div');
+              mark.className = 'word-mark';
+              mark.title = info.tooltip;
+              Object.assign(mark.style, {
+                left: `${highlight.x * 100}%`, top: `${highlight.y * 100}%`,
+                width: `${highlight.width * 100}%`, height: `${highlight.height * 100}%`,
+                backgroundColor: info.color
+              });
+              page.marksLayer.appendChild(mark);
+              page.highlights.push(highlight);
+              marks.push(mark);
+            });
+            if (marks.length) matches.push({ side, page, text: match.text, info, marks });
+          }
+        });
       });
-    }));
+    });
     matches.forEach(match => {
       const button = document.createElement('button');
       button.type = 'button';
@@ -1561,7 +1595,13 @@
       setStatus(wordStatus, '');
       return;
     }
-    setStatus(wordStatus, `${matches.length} match(es)${loading || pending ? ' so far; files or pasted images are still being read' : ''}${failed ? '; a file could not be read' : ''}${incomplete || imageError ? '; check the file or image warnings' : ''}.`, failed || incomplete || imageError);
+    const fieldWarning = unrecognized.length
+      ? ` ST001 and prohibited-word checking was skipped for ${unrecognized.join(' and ')}: layout or continuation fields could not be verified. Check manually.`
+      : '';
+    const fullFileNotice = fullFile.length
+      ? ` ST001 and prohibited words were checked across the entire ${fullFile.join(' and ')} file; its layout did not match the sample ESI or draft.`
+      : '';
+    setStatus(wordStatus, `${matches.length} match(es)${loading || pending ? ' so far; files or pasted images are still being read' : ''}${failed ? '; a file could not be read' : ''}${incomplete || imageError ? '; check the file or image warnings' : ''}.${fieldWarning}${fullFileNotice}`, failed || incomplete || imageError || Boolean(fieldWarning));
   }
   document.getElementById('findWords').addEventListener('click', () => {
     wordFinder.read();
