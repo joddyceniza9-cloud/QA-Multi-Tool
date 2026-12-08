@@ -12,6 +12,16 @@ function find(text, groups = []) {
   return buildWordFinderSearch(groups, false).find(text);
 }
 
+test('filtering before combining keeps unrelated matching groups outside restricted fields', () => {
+  enabled = ['japan-prohibited', 'japan-st001'];
+  const search = buildWordFinderSearch([{ id: 'custom', name: 'Custom', color: '#fde047', keywords: 'TRANSHIPMENT' }], false);
+  const [outside] = search.find('TRANSHIPMENT', match => !match.info.hardcoded);
+  assert.equal(outside.info.groupName, 'Custom');
+  const [inside] = search.find('TRANSHIPMENT');
+  assert.match(inside.info.groupName, /Custom/);
+  assert.equal(inside.info.color, '#006400');
+});
+
 test('groups are disabled until selected and overlap uses both reasons and dark green', () => {
   enabled = [];
   assert.deepEqual(find('TRANSHIPMENT'), []);
