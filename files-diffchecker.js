@@ -195,7 +195,7 @@
         remove.type = 'button';
         remove.className = 'remove-pair';
         remove.setAttribute('aria-label', `Remove comparison ${pair.number}`);
-        remove.textContent = '×';
+        remove.textContent = 'Ã—';
         remove.addEventListener('click', () => {
           boxHistory.discardPair(pair);
           pairs = pairs.filter(candidate => candidate !== pair);
@@ -221,7 +221,7 @@
         const pair = activePair;
         const remove = document.createElement('button');
         remove.type = 'button';
-        remove.textContent = `${pair.number}.${index + 1} ×`;
+        remove.textContent = `${pair.number}.${index + 1} Ã—`;
         remove.title = `Remove ${name} box ${pair.number}.${index + 1} (page ${box.page})`;
         remove.setAttribute('aria-label', remove.title);
         remove.addEventListener('click', () => {
@@ -256,7 +256,7 @@
       width: `${box.width * 100}%`, height: `${box.height * 100}%`
     });
     const label = document.createElement('span');
-    label.textContent = `${pair.number}.${number}${draft ? '…' : ''}`;
+    label.textContent = `${pair.number}.${number}${draft ? 'â€¦' : ''}`;
     node.appendChild(label);
     layer.appendChild(node);
     const position = window.filesSelection.labelPosition(box, layer.clientWidth, layer.clientHeight,
@@ -756,7 +756,7 @@
       source = { url, image, words: [], state: 'loading' };
       const item = { type: 'image', page: page.number, x: 0.1, y: 0.1, width, height, source };
       commitAnnotations(side, [...side.annotations, item]);
-      setStatus(status, `Reading pasted image on page ${page.number} with offline OCR…`);
+      setStatus(status, `Reading pasted image on page ${page.number} with offline OCRâ€¦`);
       const scale = Math.min(2.2, 1600 / image.naturalWidth, 2600 / image.naturalHeight);
       const canvas = document.createElement('canvas');
       canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
@@ -1155,7 +1155,7 @@
       changed: sides.changed.file ? sides.changed.file.name : '(not loaded)'
     };
     submit.disabled = true;
-    setStatus(status, 'Preparing PDF…');
+    setStatus(status, 'Preparing PDFâ€¦');
     try {
       const blob = await buildSavedPdf(target.side, report, filenames);
       const url = URL.createObjectURL(blob);
@@ -1193,7 +1193,7 @@
       canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
       canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
       const page = createPage(side, 1, canvas, image.naturalWidth);
-      setStatus(side.status, 'Reading image text with offline OCR…');
+      setStatus(side.status, 'Reading image text with offline OCRâ€¦');
       const recognized = await recognize(canvas, current);
       if (!current()) return;
       page.words = recognized;
@@ -1206,7 +1206,7 @@
     try {
       for (let number = 1; number <= pdf.numPages; number++) {
         if (!current()) return;
-        setStatus(side.status, `Rendering and reading page ${number} of ${pdf.numPages}…`);
+        setStatus(side.status, `Rendering and reading page ${number} of ${pdf.numPages}â€¦`);
         const pdfPage = await pdf.getPage(number);
         const base = pdfPage.getViewport({ scale: 1 });
         const scale = Math.min(2.2, 1800 / base.width, 2600 / base.height);
@@ -1232,7 +1232,7 @@
           page.textLayer.style.height = `${page.baseHeight}px`;
         }
         updateZoom(side);
-        setStatus(side.status, `Reading page ${number} of ${pdf.numPages} with offline OCR…`);
+        setStatus(side.status, `Reading page ${number} of ${pdf.numPages} with offline OCRâ€¦`);
         try {
           const recognized = await recognize(canvas, current);
           if (!current()) return;
@@ -1286,7 +1286,7 @@
     side.redo = [];
     side.warnings = [];
     side.state = 'loading';
-    setStatus(side.status, 'Loading file…');
+    setStatus(side.status, 'Loading fileâ€¦');
     side.viewer.replaceChildren();
     updateZoom(side);
     updateEditor(side);
@@ -1534,19 +1534,14 @@
       return;
     }
     let search;
-    let japanEnabled;
     try {
       search = window.buildWordFinderSearch(wordFinder.state.settings.colorGroups, wordFinder.state.settings.wholeWord);
-      japanEnabled = window.hardcodedWordGroups.enabledGroups().some(group =>
-        group.id === 'japan-st001' || group.id === 'japan-prohibited');
     } catch (error) {
       console.error('Could not load hardcoded group settings:', error);
       setStatus(wordStatus, 'Could not load hardcoded group settings. Check browser storage.', true);
       return;
     }
     const matches = [];
-    const unrecognized = [];
-    const fullFile = [];
     let uncertainColor = false;
     let uncertainWeight = false;
     let exchangeMissingCode = false;
@@ -1561,15 +1556,10 @@
           return linesFromWords(native.length ? native : page.words, !native.length);
         })
         : null;
-      const fields = fieldLines && japanEnabled ? window.filesWordFields.detect(side.name, fieldLines) : null;
       const sampleLayout = fieldLines && window.filesWordFields.looksLikeSample(side.name, fieldLines);
       const isEsi = side.name === 'original' && sampleLayout;
       if (side.name === 'changed') draftSample = Boolean(sampleLayout);
-      if (japanEnabled && fieldLines && !fields) {
-        (sampleLayout ? unrecognized : fullFile).push(side.name === 'original' ? 'Original' : 'Changed');
-      }
-      side.pages.forEach((page, pageIndex) => {
-        const regions = fields ? fields[pageIndex] : [];
+      side.pages.forEach(page => {
         const groups = pageWordGroups(side, page);
         if (side.name === 'changed' && side.state === 'ready') {
           const words = pageWordGroups(side, page, false).flat();
@@ -1585,8 +1575,8 @@
             const colors = [result.code, ...fragments.map(fragment => ({
               ...fragment.bounds, finderInk: fragment.word.finderInk
             }))].map(word => word.finderInk || wordInk(page.canvas, word));
-            if (colors.includes('unknown')) uncertainColor = true;
-            if (colors.some(color => color !== 'included')) return;
+            if (colors.includes('excluded')) return;
+            if (colors.includes('unknown')) exchangeOcr = true;
             const info = {
               groupId: 'files:no-exchange-rate', groupName: 'No Exchange Rate',
               color: '#fde047', tooltip: 'Zero exchange rate in the draft Charges table.'
@@ -1610,15 +1600,7 @@
             });
           });
         }
-        const searches = groups.map(words => ({ words, region: null }));
-        regions.forEach(region => groups.forEach(words => {
-          const selected = words.filter(word => window.filesWordFields.contains(region, word));
-          const native = selected.filter(word => !word.ocrLine);
-          const ocr = selected.filter(word => word.ocrLine);
-          if (native.length) searches.push({ words: native, region });
-          if (ocr.length) searches.push({ words: ocr, region });
-        }));
-        searches.map(({ words, region }) => {
+        groups.map(words => {
           const lines = linesFromWords(words, words.some(word => word.ocrLine));
           let text = '';
           const spans = [];
@@ -1628,16 +1610,11 @@
             text += line.text;
             spans.push(...line.spans.map(span => ({ ...span, start: span.start + offset, end: span.end + offset })));
           });
-          return { text, spans, region };
+          return { text, spans };
         }).forEach(line => {
           for (const match of search.find(line.text, candidate => {
             const words = line.spans.filter(span => span.start < candidate.end && span.end > candidate.index).map(span => span.word);
             if (side.name === 'original' && side.state !== 'ready') return false;
-            if (!line.region) {
-              if ((fields || sampleLayout || side.state !== 'ready') && candidate.info.hardcoded &&
-                  ['japan-st001', 'japan-prohibited'].includes(candidate.info.groupId)) return false;
-              if (words.length && regions.some(region => words.every(word => window.filesWordFields.contains(region, word)))) return false;
-            }
             if (isEsi) {
               const weights = words.map(word => word.finderWeight || 'unknown');
               if (weights.includes('bold')) return false;
@@ -1696,7 +1673,7 @@
         const swatch = document.createElement('span');
         swatch.className = 'swatch';
         swatch.style.backgroundColor = match.info.color;
-        title.append(swatch, document.createTextNode(`${match.text} · ${match.info.groupName}`));
+        title.append(swatch, document.createTextNode(`${match.text} Â· ${match.info.groupName}`));
         button.append(title);
         button.addEventListener('click', () => {
           revealSide(match.side);
@@ -1720,18 +1697,12 @@
       setStatus(wordStatus, search.hasTerms ? '' : 'No saved words. Open Word Finder Settings to add some.');
       return;
     }
-    const fieldWarning = unrecognized.length
-      ? ` ST001 and prohibited-word checking was skipped for ${unrecognized.join(' and ')}: layout or continuation fields could not be verified. Check manually.`
-      : '';
-    const fullFileNotice = fullFile.length
-      ? ` ST001 and prohibited words were checked across the entire ${fullFile.join(' and ')} file; its layout did not match the sample ESI or draft.`
-      : '';
     const colorWarning = uncertainColor ? ' Some draft matches were skipped because their text color could not be verified; check them manually.' : '';
     const weightWarning = uncertainWeight ? ' Some ESI matches were skipped because their font weight could not be verified; check them manually.' : '';
     const exchangeUnverified = sides.changed.state === 'ready' && (draftSample || exchangeTable) && !exchangeRows;
     const exchangeWarning = `${exchangeUnverified ? ' The draft Charges table could not be verified; check its exchange rates manually.' : ''}${exchangeMissingCode ? ' A zero exchange rate was skipped because its code could not be verified; check the Charges table manually.' : ''}${exchangeOcr ? ' The Charges table was read with OCR; verify its exchange rates and codes manually.' : ''}`;
     const noWordsNotice = search.hasTerms ? '' : ' No saved words; the draft exchange-rate check is still active.';
-    setStatus(wordStatus, `${matches.length} match(es)${loading || pending ? ' so far; files or pasted images are still being read' : ''}${failed ? '; a file could not be read' : ''}${incomplete || imageError ? '; check the file or image warnings' : ''}.${fieldWarning}${fullFileNotice}${colorWarning}${weightWarning}${exchangeWarning}${noWordsNotice}`, failed || incomplete || imageError || Boolean(fieldWarning) || uncertainColor || uncertainWeight || exchangeUnverified || exchangeMissingCode || exchangeOcr);
+    setStatus(wordStatus, `${matches.length} match(es)${loading || pending ? ' so far; files or pasted images are still being read' : ''}${failed ? '; a file could not be read' : ''}${incomplete || imageError ? '; check the file or image warnings' : ''}.${colorWarning}${weightWarning}${exchangeWarning}${noWordsNotice}`, failed || incomplete || imageError || uncertainColor || uncertainWeight || exchangeUnverified || exchangeMissingCode || exchangeOcr);
   }
   document.getElementById('findWords').addEventListener('click', () => {
     wordFinder.read();
@@ -1789,7 +1760,7 @@
       card.className = 'result-card';
       card.style.setProperty('--region-color', pair.color);
       const heading = document.createElement('h3');
-      heading.textContent = `Comparison ${pair.number} · Boxes follow the selected order`;
+      heading.textContent = `Comparison ${pair.number} Â· Boxes follow the selected order`;
       const frame = document.createElement('iframe');
       frame.title = `Comparison result ${pair.number}`;
       frame.src = 'diffchecker.html?files-result=1';
