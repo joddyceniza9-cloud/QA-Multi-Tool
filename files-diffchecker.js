@@ -41,6 +41,7 @@
   let activeSide = sides.original;
   let selectedAnnotation = null;
   let saveTarget = null;
+  const boxHistory = window.filesBoxHistory.create();
   const wordFinder = window.createExportWordSettings(refreshWordMatches);
 
   const workspace = document.querySelector('.workspace');
@@ -196,6 +197,7 @@
         remove.setAttribute('aria-label', `Remove comparison ${pair.number}`);
         remove.textContent = '×';
         remove.addEventListener('click', () => {
+          boxHistory.discardPair(pair);
           pairs = pairs.filter(candidate => candidate !== pair);
           if (activePair === pair) activePair = pairs[0];
           invalidateResults();
@@ -223,7 +225,7 @@
         remove.title = `Remove ${name} box ${pair.number}.${index + 1} (page ${box.page})`;
         remove.setAttribute('aria-label', remove.title);
         remove.addEventListener('click', () => {
-          pair[name].splice(index, 1);
+          boxHistory.remove(pair, name, index);
           invalidateResults();
           renderPairs();
           renderAllBoxes();
@@ -257,6 +259,10 @@
     label.textContent = `${pair.number}.${number}${draft ? '…' : ''}`;
     node.appendChild(label);
     layer.appendChild(node);
+    const position = window.filesSelection.labelPosition(box, layer.clientWidth, layer.clientHeight,
+      label.offsetWidth, label.offsetHeight);
+    label.style.left = `${position.x - box.x * layer.clientWidth - 3}px`;
+    label.style.top = `${position.y - box.y * layer.clientHeight - 3}px`;
   }
   function renderBoxes(page, side, draft) {
     page.drawLayer.replaceChildren();
@@ -537,7 +543,7 @@
         setStatus(compareStatus, 'Draw a larger box around the information.', true);
         return;
       }
-      pair[side.name].push(box);
+      boxHistory.add(pair, side.name, box);
       invalidateResults();
       renderPairs();
       renderAllBoxes();
@@ -576,6 +582,7 @@
         : rotation === 180 ? ` translate(${width}px, ${height}px) rotate(180deg)`
         : rotation === 270 ? ` translate(0, ${height}px) rotate(270deg)` : '';
       page.textLayer.style.transform = `scale(${side.zoom})${rotate}`;
+      renderBoxes(page, side);
     });
   }
   function fitScale(side) {
@@ -847,6 +854,21 @@
     event.preventDefault();
   }, true);
   document.addEventListener('keydown', event => {
+    if (!event.ctrlKey || event.altKey || event.metaKey || event.key.toLowerCase() !== 'z' ||
+        document.querySelector('dialog[open]') ||
+        (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])'))) return;
+    const action = event.shiftKey ? boxHistory.redo() : boxHistory.undo();
+    if (!action) return;
+    event.preventDefault();
+    Object.values(sides).forEach(side => side.pages.forEach(page => page.cancelDrawing()));
+    activePair = action.pair;
+    activeSide = sides[action.side];
+    revealSide(activeSide);
+    invalidateResults();
+    renderPairs();
+    renderAllBoxes();
+  });
+  document.addEventListener('keydown', event => {
     if (event.key !== 'Delete' || !selectedAnnotation || document.querySelector('dialog[open]') ||
         (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable="true"]'))) return;
     const { side, item } = selectedAnnotation;
@@ -884,9 +906,21 @@
     saveTarget = { side, version: side.version, hadReport: hasReport };
     const form = document.getElementById('saveForm');
     form.elements.filename.value = '';
-    setStatus(form.querySelector('.dialog-status'), hasReport
+    const measure = document.createElement('canvas').getContext('2d');
+    measure.font = 'bold 11px "Segoe UI", sans-serif';
+    const clippedLabel = pairs.some(pair => pair[side.name].some((box, index) => {
+      const page = side.pages.find(item => item.number === box.page);
+      if (!page) return false;
+      const labelWidth = measure.measureText(`${pair.number}.${index + 1}`).width + 8;
+      const position = window.filesSelection.labelPosition(box, page.baseWidth, page.baseHeight, labelWidth, 16);
+      return position.y < 0;
+    }));
+    const saveMessage = hasReport
       ? 'Comparison boxes and the current discrepancy report will be included.'
-      : 'No current comparison report. You can save the boxes without a report, or compare again first.', !hasReport);
+      : 'No current comparison report. You can save the boxes without a report, or compare again first.';
+    setStatus(form.querySelector('.dialog-status'), `${saveMessage}${clippedLabel
+      ? ' A box label cannot fit outside its selection on the page and will be clipped in the PDF; adjust the box before saving.'
+      : ''}`, !hasReport || clippedLabel);
     document.getElementById('saveDialog').showModal();
     form.elements.filename.focus();
   }
@@ -940,11 +974,13 @@
       ctx.font = `bold ${11 * scale}px "Segoe UI", sans-serif`;
       ctx.textBaseline = 'top';
       const padding = 4 * scale;
-      const labelHeight = 14 * scale;
+      const labelHeight = 16 * scale;
+      const labelWidth = ctx.measureText(box.label).width + padding * 2;
+      const position = window.filesSelection.labelPosition(box, width, height, labelWidth, labelHeight);
       ctx.fillStyle = box.color;
-      ctx.fillRect(x, y, ctx.measureText(box.label).width + padding * 2, labelHeight);
+      ctx.fillRect(position.x, position.y, labelWidth, labelHeight);
       ctx.fillStyle = '#fff';
-      ctx.fillText(box.label, x + padding, y + scale);
+      ctx.fillText(box.label, position.x + padding, position.y + scale);
     });
     return canvasBlob(canvas);
   }
@@ -1255,6 +1291,7 @@
     updateZoom(side);
     updateEditor(side);
     side.fileName.textContent = file.name;
+    boxHistory.discardSide(side.name);
     pairs.forEach(pair => { pair[side.name] = []; });
     invalidateResults();
     renderPairs();
@@ -1798,6 +1835,7 @@
     selectedAnnotation = null;
     saveTarget = null;
     activeSide = sides.original;
+    boxHistory.clear();
     Object.values(sides).forEach(side => {
       side.version++;
       side.pages.forEach(page => page.cancelDrawing());
