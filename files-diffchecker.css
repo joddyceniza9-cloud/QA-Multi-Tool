@@ -45,7 +45,7 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
 .workspace[data-view="original"], .workspace[data-view="changed"] { grid-template-columns: minmax(0, 1fr) minmax(220px, 0.3fr); }
 .workspace.word-hidden { grid-template-columns: repeat(2, minmax(0, 1fr)) 40px; }
 .workspace.word-hidden[data-view="original"], .workspace.word-hidden[data-view="changed"] { grid-template-columns: minmax(0, 1fr) 40px; }
-.word-panel { position: relative; }
+.word-panel { position: relative; display: flex; flex-direction: column; min-height: 0; }
 .word-collapse { position: absolute; top: 8px; right: 8px; z-index: 1; width: 28px; height: 28px; padding: 0; font-size: 1rem; font-weight: 700; line-height: 1; }
 .word-panel.collapsed { padding: 8px 5px; }
 .word-panel.collapsed > :not(.word-collapse) { display: none; }
@@ -121,7 +121,8 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
 .word-panel p { color: #52657a; font-size: 0.85rem; }
 .word-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .word-actions button { padding: 6px 8px; font-size: 0.8rem; }
-.word-results { max-height: min(52vh, 560px); overflow: auto; }
+.word-results { flex: 1 1 0; min-height: 0; overflow: auto; }
+.word-group-separator { border: 0; border-top: 2px solid #94a3b8; margin: 12px 0; }
 .word-result { display: block; width: 100%; margin: 6px 0; padding: 8px; border: 1px solid #dce3eb; background: #fff; color: #1f2937; text-align: left; }
 .word-result strong { display: block; color: #1e3a5f; }
 .word-result span { display: block; margin-top: 3px; overflow-wrap: anywhere; font-weight: 400; }
@@ -157,7 +158,7 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
   .workspace, .workspace[data-view="original"], .workspace[data-view="changed"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .word-panel { grid-column: 1 / -1; }
   .workspace[data-view="original"] .file-panel, .workspace[data-view="changed"] .file-panel { grid-column: 1 / -1; }
-  .word-results { max-height: 200px; }
+  .word-results { flex: none; max-height: 200px; }
 }
 @media (max-width: 600px) {
   body { padding: 1rem 0; }
